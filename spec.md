@@ -133,7 +133,7 @@ firefox-recolor/
 {
   "manifest_version": 3,
   "name": "Recolor for Firefox",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Puts a wallpaper of your choice behind every website, forcing light sites into dark mode, with tuned styles for YouTube and YouTube Music.",
   "homepage_url": "https://github.com/Malverma/Firefox-Recolor",
   "icons": {
@@ -592,7 +592,7 @@ Optional: `npx web-ext lint --ignore-files spec.md privacy.md`.
 
 - Source lives at <https://github.com/Malverma/Firefox-Recolor>.
 - Build with `npx web-ext build --ignore-files spec.md privacy.md` →
-  `web-ext-artifacts/recolor_for_firefox-2.0.1.zip`.
+  `web-ext-artifacts/recolor_for_firefox-2.0.2.zip`.
 - For permanent install outside AMO, the add-on must be signed (via AMO
   unlisted submission) or used in Firefox Developer Edition/Nightly with
   `xpinstall.signatures.required = false`.

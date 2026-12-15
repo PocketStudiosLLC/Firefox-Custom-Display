@@ -1,18 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 120 120" width="120" height="120">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5b3cc4"/>
-      <stop offset="0.55" stop-color="#c84b9e"/>
-      <stop offset="1" stop-color="#ff8a4c"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
-  <!-- Eyedropper, drawn upright then turned 45° so the tip points down-left. -->
-  <g transform="translate(6 -6) rotate(45 64 64)" fill="#fff">
-    <rect x="52" y="14" width="24" height="30" rx="12"/>
-    <rect x="42" y="42" width="44" height="11" rx="5.5"/>
-    <path d="M54.5 53 H73.5 V88 L67 102 Q64 107 61 102 L54.5 88 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="256" height="256">
+  <rect width="108" height="108" rx="24" fill="#1F1D3A"/>
+  <!-- Recolor: a color wheel of six overlapping petals. Violet #A78BFA
+       petals, each outlined in the navy #1F1D3A background so they read
+       apart, matching the Test Bed and Dimsplay icons. The first petal is
+       drawn again at the end, half-clipped, so it tucks over the last one
+       and the overlap runs the same way all the way round. Corners are
+       rounded because browsers show extension icons unmasked. -->
+  <g stroke="#1F1D3A" stroke-width="3">
+    <circle cx="54.00" cy="37.00" r="13" fill="#A78BFA"/>
+    <circle cx="68.72" cy="45.50" r="13" fill="#A78BFA"/>
+    <circle cx="68.72" cy="62.50" r="13" fill="#A78BFA"/>
+    <circle cx="54.00" cy="71.00" r="13" fill="#A78BFA"/>
+    <circle cx="39.28" cy="62.50" r="13" fill="#A78BFA"/>
+    <circle cx="39.28" cy="45.50" r="13" fill="#A78BFA"/>
+    <path d="M54.00,24.00A13,13 0,0 0,54.00,50.00" fill="#A78BFA"/>
   </g>
-  <!-- The picked color: a drop falling from the tip. -->
-  <path d="M29 92 C29 92 20 103 20 108.5 A9 9 0 0 0 38 108.5 C38 103 29 92 29 92 Z" fill="#fff"/>
+  <circle cx="54" cy="54" r="5" fill="#1F1D3A"/>
 </svg>
