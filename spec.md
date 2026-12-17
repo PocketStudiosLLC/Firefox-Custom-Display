@@ -9,8 +9,12 @@ a new add-on under a new AMO developer account, with a new add-on ID.
 
 **Custom Display** is a Firefox extension focused on **YouTube and YouTube
 Music**: it puts a wallpaper image of your choice behind both sites, with
-hand-tuned stylesheets, and on YouTube Music it can **hide music videos**
-(section 5.10). It also puts the wallpaper behind **every other website**
+hand-tuned stylesheets. On YouTube Music it also **hides music videos**
+(5.10), shows **initials instead of thumbnails** (5.11), trims the home
+page to **Listen again and Song mixes** (5.12) and adds three **related
+rows** of songs, one per kind of music in Song mixes (5.13). Home rows collapse
+by clicking their title. All of it is on by default except related rows,
+which share website content with YouTube Music and so are opt-in. It also puts the wallpaper behind **every other website**
 (`http://*/*`, `https://*/*`). Each page's opaque
 background layers are made transparent (or lightly tinted) so the wallpaper
 shows through behind the existing UI. **Light sites are forced into dark
@@ -30,8 +34,10 @@ open the settings page from the toolbar and drop in their own image, which
 **replaces** the current wallpaper on every site at once. The same page holds
 the YouTube Music options.
 
-The extension is **purely cosmetic**. It changes how sites look and nothing
-else. Hiding music videos only hides the video pane; playback is unchanged.
+The extension is **cosmetic**: it changes how sites look and never changes
+playback. The exception is the YouTube Music home page, where "Related
+rows" adds rows of songs (fetched from YouTube Music itself) that link to
+songs.
 
 History: this grew out of BetterYoutubeMusic (YouTube Music only,
 <https://github.com/Malverma/BetterYoutubeMusic>), which stays a separate
@@ -45,7 +51,9 @@ project. Everything for Custom Display lives in the Firefox-Custom-Display repo.
 - Keep all text, icons, thumbnails, and controls readable.
 - Let the user upload their own wallpaper through a drag-and-drop page.
 - On YouTube Music, optionally hide the music video / album art on the Now
-  Playing page so the queue fills the screen.
+  Playing page so the queue fills the screen, show initials instead of
+  thumbnails, and trim the home page to Listen again, Song mixes and three
+  rows of songs related to the different kinds of music in Song mixes.
 - A newly uploaded image replaces whatever wallpaper was in use (the default or
   a previous upload) on every site, and applies right away without a
   page reload.
@@ -58,13 +66,15 @@ The extension must **not**:
   behavior.
 - Read, store, or send any user data, email contents, search queries, watch
   history, or account info.
-- Make network requests. The default image ships inside the extension and
-  uploaded images stay in local extension storage.
+- Make network requests, except the signed-out "Related rows" requests to
+  `music.youtube.com` (5.13). The default image ships inside the extension
+  and uploaded images stay in local extension storage.
 - Change layout, sizing, spacing, fonts, or the colors of foreground elements
-  (text, buttons, icons, thumbnails). The one exception is the opt-in "Hide
-  music videos" setting on YouTube Music (section 5.10).
-- Inject any UI (buttons, panels, overlays) into web pages. The settings UI
-  lives on its own extension page.
+  (text, buttons, icons, thumbnails). Exceptions: the YouTube Music options
+  (5.10–5.13).
+- Inject any UI (buttons, panels, overlays) into web pages, except the
+  related rows on the YouTube Music home page (5.13). The settings UI lives on its
+  own extension page.
 - Touch iframes (embedded videos, ads, Gmail chat, comment widgets). Only
   the top-level page is styled.
 - Touch non-HTML documents (images, plain text, PDFs opened directly) or
@@ -113,7 +123,8 @@ firefox-custom-display/
 ├── background.js          (toolbar button → opens settings page)
 ├── content.js             (sets the wallpaper URL; shared by all sites)
 ├── generic.js             (generic mode: finds and clears page backgrounds)
-├── youtube-music.js       (YouTube Music: "Hide music videos" setting)
+├── ytm-settings.js        (YouTube Music defaults, shared)
+├── youtube-music.js       (YouTube Music options, 5.10–5.13)
 ├── css/
 │   ├── generic.css
 │   ├── gmail.css
@@ -143,7 +154,7 @@ firefox-custom-display/
 {
   "manifest_version": 3,
   "name": "Custom Display",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Custom wallpapers for YouTube and YouTube Music, with an option to hide music videos on YouTube Music. Also puts your wallpaper behind other websites, forcing light sites into dark mode.",
   "homepage_url": "https://github.com/PocketStudiosLLC/Firefox-Custom-Display",
   "icons": {
@@ -160,6 +171,7 @@ firefox-custom-display/
   },
   "action": {
     "default_title": "Custom Display: settings",
+    "default_area": "navbar",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -180,7 +192,7 @@ firefox-custom-display/
     {
       "matches": ["https://music.youtube.com/*"],
       "css": ["css/youtube-music.css"],
-      "js": ["content.js", "youtube-music.js"],
+      "js": ["content.js", "ytm-settings.js", "youtube-music.js"],
       "run_at": "document_start"
     },
     {
@@ -210,13 +222,23 @@ firefox-custom-display/
       "id": "custom-display@pocketstudios",
       "strict_min_version": "142.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": ["none"],
+        "optional": ["websiteContent"]
       }
     }
   }
 }
 ```
 
+- `action.default_area: "navbar"` puts the toolbar button on the toolbar
+  at first install (otherwise Firefox puts it in the Extensions menu).
+  Firefox remembers the placement per add-on ID, so it only applies to a
+  first install; after that the user moves it with "Pin to Toolbar".
+- `data_collection_permissions`: nothing required; `websiteContent` is
+  **optional**, asked for only when the user turns on "Related rows"
+  (5.13), which sends Song mixes song IDs to YouTube Music. Mozilla counts
+  that as transmitting website content even though it goes back to the
+  same site.
 - `storage` is the only API permission. `host_permissions` covers all
   `http`/`https` sites, so Firefox asks for "Access your data for all
   websites" at install. No `tabs` permission.
@@ -358,8 +380,12 @@ A standalone extension page. It follows the system light/dark theme
    accept="image/png,image/jpeg,image/webp">`.
 4. A status line (`role="status"`, `aria-live="polite"`) for success and
    error messages.
-5. **YouTube Music** section: a "Hide music videos" checkbox (section 5.10).
-   Changing it saves immediately; there is no Save button.
+5. **YouTube Music** section: "Hide music videos" (5.10), "Initials instead
+   of thumbnails" (5.11), "Hide YouTube's other rows" (5.12) and "Related
+   rows" (5.13) checkboxes, all on by default except "Related rows" (off,
+   opt-in with Firefox's data collection prompt, explained under it).
+   Changing one saves immediately; there is no Save button. The page loads
+   `../ytm-settings.js` for the defaults.
 
 #### Drag-and-drop behavior
 
@@ -530,7 +556,7 @@ page, the left pane (the music video or album art, `ytmusic-player-page
 `ytmusic-player-page #side-panel`) is widened to the full width.
 
 - Setting: `browser.storage.local` key `ytmHideVideo` (boolean, default
-  off).
+  **on**: a missing key counts as on).
 - `youtube-music.js` (content script on `music.youtube.com`, after
   `content.js`) reads the setting and toggles `data-cd-hide-video` on
   `<html>`. It listens to `storage.onChanged`, so open tabs switch at once
@@ -545,6 +571,156 @@ page, the left pane (the music video or album art, `ytmusic-player-page
   Song/Video switch is left alone, and no bandwidth is saved. The player bar
   and its thumbnail are unchanged.
 
+### 5.11 YouTube Music: Initials instead of thumbnails
+
+Replaces song thumbnails with two lines of initials: the first letter of each
+word of the song title, and below it the first letter of each word of the
+artist/channel name (e.g. "Never Gonna Give You Up" by Rick Astley →
+`NGGYU` / `RA`). Lavender `#8B85FF` text on navy `#1F1D3A` (the icon's background).
+
+- Setting: `browser.storage.local` key `ytmInitialsThumb` (boolean, default
+  **on**: a missing key counts as on).
+- Where, and where the text comes from:
+
+  | Place | Element | Title | Artist/channel |
+  | --- | --- | --- | --- |
+  | Song playing: player bar thumbnail and Now Playing art | `ytmusic-player-bar .thumbnail-image-wrapper img`, `ytmusic-player #song-image img` | `ytmusic-player-bar .content-info-wrapper .title` | first `•` part of its `.byline` |
+  | Queue (Up next) | `ytmusic-player-queue-item` | `.song-title` | first `•` part of `.byline` |
+  | Search results, playlists, albums, artist pages, history | `ytmusic-responsive-list-item-renderer` that links to `watch?v=` (songs and videos only, not artists/albums/playlists) | `.title-column .title` | `.secondary-flex-columns a[href*="channel/"]` |
+
+  Rows without an artist link (e.g. songs listed under an artist's top
+  result) show only the title line. Album/playlist/artist cards
+  (`ytmusic-two-row-item-renderer`) keep their real images. A music video
+  playing in Video mode is not covered.
+- Initials: the first letter or digit (`[\p{L}\p{N}]`) of each
+  whitespace-separated word, upper-cased; words with neither (`&`, `-`) are
+  skipped.
+- `youtube-music.js` sets `data-cd-initials` on `<html>`, marks song rows
+  `data-cd-song`, and builds a square SVG (navy background, one `<text>` per
+  line, font shrunk so the longest line fits 92% of the width) as a `data:`
+  URL in `--cd-initials-image`: inline on each song row, and on `<html>` for
+  the song playing. A `MutationObserver` on the whole document (rows are
+  added, removed and reused with new text) re-scans at most every 200 ms; a
+  `WeakMap` of what each row last showed skips unchanged rows. Turning the
+  setting off disconnects the observer and removes the marks and images.
+- `css/youtube-music.css` pushes the real image out of the `img` box
+  (`object-position: -100000px 0`) and paints the SVG as the `img`'s
+  background (`center / cover`, navy fill). The page's layout and the
+  thumbnail sizes are never changed. (A `::after` overlay with size
+  container queries was tried first and showed nothing in the live page.)
+
+### 5.12 YouTube Music: Hide YouTube's other rows, collapsible rows
+
+The home page keeps only **Listen again**, **Song mixes** and the related rows
+(5.13). Everything else YouTube puts there ("The holiday season",
+"Throwbacks", "Listen together", "New releases", the "Tell us which artists
+you like" box, ...) is hidden, and no more rows are loaded on scroll.
+
+- Setting: `ytmHideMixes` (boolean, default on; the key predates the wider
+  meaning).
+- Home page only (`location.pathname === "/"`); the visible
+  `ytmusic-section-list-renderer > #contents`.
+- Kept rows: Listen again is the `ytmusic-carousel-shelf-renderer` titled
+  "Listen again" (English UI only); Song mixes is the first other one
+  whose `#items` are `ytmusic-responsive-list-item-renderer` (song rows).
+  They get `data-cd-keep="<lower-cased title>"`; every other child of
+  `#contents` except `#cd-related` gets `data-cd-hide`, and the section list
+  `data-cd-trim`. With `html[data-cd-hide-mixes]`, `[data-cd-hide]` and
+  `[data-cd-trim] > #continuations` are `display: none` (hiding the
+  continuation spinner stops YouTube Music fetching more rows that would
+  only be hidden). The section list is only marked once Song mixes is
+  there: for new listeners it arrives in a later batch, and trimming
+  before then left the home page empty. Marks are recomputed on every scan and removed off the
+  home page, except while the Now Playing page is open (`/watch`): it
+  slides up over the home page, which stays underneath, and un-marking it
+  then made YouTube's layout (full-size Listen again, hidden rows) flash
+  during the slide up and down. On `/watch` the home page is left as it
+  is.
+- **Collapsing** (works whether or not the setting is on): clicking the
+  title of a kept row or a related row (capture-phase `click` listener on
+  `window`, `preventDefault` + `stopPropagation`, so a title that is a link
+  doesn't navigate) toggles its key in `ytmCollapsed` (array, default
+  empty, kept across reloads): a kept row's lower-cased title, or a related
+  row's position (`related 1`–`related 3`, since their titles change).
+  Collapsed rows get `data-cd-collapsed`: a kept row hides its
+  `ytmusic-carousel` and arrow buttons, a related row its grid. A chevron
+  after each title (CSS borders) points down when open, right when
+  collapsed. Related row titles are
+  `role="button"` with `tabindex="0"`; Enter/Space toggles them.
+- **Listen again with initials on** (5.11): laid out like Song mixes:
+  `#items` becomes a grid of 4 rows × 48 px flowing in columns
+  (`--cd-col` = (row width − 48) / 3, set by the script from the header
+  width), and each `ytmusic-two-row-item-renderer` a 48 px row: 48 px
+  image box (the card's `padding-top: 100%` square trick is removed), title
+  and subtitle on one line each. The initials are painted on the
+  `.image-wrapper` (its `img` stays hidden until loaded, so painting the
+  `img` showed nothing) from the card's `--cd-initials-image`: title
+  initials and, when the subtitle links an artist, artist initials below.
+
+### 5.13 YouTube Music: Related rows
+
+Adds three rows below Song mixes, one for each of three different kinds of
+music in Song mixes. Each row is a "MORE LIKE" strapline, a title naming
+the kind by its artists ("Ella Langley, Brenda Lee & Morgan Wallen") and a
+3×3 grid of related songs styled like Song mixes (48 px thumbnail, title,
+byline). Each song links to `/watch?v=<id>&list=RDAMVM<id>` (its radio,
+like Song mixes); this is a normal link, so it loads the page.
+
+(Replaces genre rows built from YouTube Music's "Moods & genres" pages,
+which matched poorly: a song has no genre, and genre pages only list a few
+popular artists.)
+
+- Setting: `ytmRelatedRows` (boolean, **default off**), in
+  `ytm-settings.js`. **Opt-in with consent**: ticking it on the settings
+  page first calls `permissions.request({ data_collection:
+  ["websiteContent"] })` (`YTM_RELATED_CONSENT`, the first call in the
+  click handler) and only saves `true` if granted. Unticking saves `false`
+  and calls `permissions.remove` for it. The checkbox shows on only when
+  the setting is on *and* the permission is held. `background.js` turns
+  the setting off if the permission is removed (about:addons) or missing
+  at startup, since content scripts can't check permissions.
+- **Seeds**: the Song mixes songs (`#items >
+  ytmusic-responsive-list-item-renderer`): video ID from the `watch?v=`
+  link, artist names and channel IDs from `.secondary-flex-columns
+  a[href*="channel/UC"]`. Song mixes fills in over a moment, so this waits
+  until the count has held for a second.
+- **Radios**: for each seed, YouTube Music's radio for that song (what the
+  player queues after it, ~40 songs): `POST
+  https://music.youtube.com/youtubei/v1/next` with `videoId`, `playlistId:
+  "RDAMVM<id>"`, `isAudioOnly: true`, client `WEB_REMIX` with the page's
+  `INNERTUBE_CLIENT_VERSION`, `hl: "en"`, `gl: "US"`, `credentials: "omit"`
+  (signed out). From `playlistPanelRenderer.contents[]
+  .playlistPanelVideoRenderer`: video ID, title, byline, artist channel IDs
+  (byline runs linking to `UC…`), a ≥120 px thumbnail. 8 at a time (~4 s
+  for 20 songs); cached per video ID in `storage.local` `ytmRadioCache`
+  for 24 hours (expired entries dropped on write; only the cache's
+  read-modify-write is queued).
+- **Grouping** (k-medoids, k = 3): a seed's profile is the set of artist
+  channel IDs in its radio (plus its own artists); two seeds' similarity is
+  the Jaccard index of their profiles. Starting centres are farthest-first
+  (the seed most like all others, then each next seed least like the chosen
+  centres); every seed joins its most similar centre, each centre moves to
+  its group's most typical seed, repeated until stable (≤10 rounds).
+  Groups are ordered biggest first.
+- **Row songs**: across a group's radios, each song scores `1 / (1 + i/10)`
+  per appearance at queue position `i`. Highest first, skipping Song mixes
+  songs, songs already in an earlier row (by ID or title + artist) and a
+  third song by the same artist; 9 picked at random from the best 15, so
+  reloads vary. Title: the group's three most frequent artist names.
+- Worked out once per page load; logged with `console.info` ("related rows
+  from Song mixes: … (n songs)").
+- Page: `#cd-related` goes after Song mixes (else after Listen again, else
+  first), lined up with that row's header (`#header-group`, still visible
+  when collapsed) through `--cd-inset-left/right`. Built with DOM APIs
+  (`textContent`, no HTML strings); removed off the home page or when the
+  setting is off. Song links carry `data-cd-song` and
+  `--cd-initials-image`, so 5.11 applies.
+- A radio that fails to load is skipped (`console.warn`); its song is left
+  out of the grouping.
+- Content scripts share one global scope with `content.js`, so
+  `youtube-music.js` must not reuse its names (`apply` once replaced the
+  wallpaper code).
+
 ## 6. Behavior Requirements
 
 | ID   | Requirement                                                                                     |
@@ -556,7 +732,7 @@ page, the left pane (the music video or album art, `ytmusic-player-page
 | R4   | The wallpaper covers the full viewport at any window size, without stretching (`cover`).         |
 | R5   | No flash of the default image when a custom image is set. Generic mode never paints a wrong background color (a light page may show white until it has parsed). |
 | R6   | Playback, search, email, controls, and navigation work exactly as without the extension.        |
-| R7   | The extension makes no network requests.                                                        |
+| R7   | The extension makes no network requests, except signed-out "Related rows" requests to `music.youtube.com`, which only happen after the user opts in and grants the optional "website content" data collection permission. |
 | R8   | Iframes, non-HTML documents, and browser-protected pages are never changed.                       |
 | R9   | The toolbar button opens the settings page (or focuses it if already open).                       |
 | R10  | Dropping or choosing a valid image replaces the wallpaper on all open tabs within ~1 s, without a reload. |
@@ -566,6 +742,9 @@ page, the left pane (the music video or album art, `ytmusic-player-page
 | R14  | Disabling the extension fully restores each site's original look. Removing it also deletes the stored image. |
 | R15  | Text contrast stays readable (target WCAG AA, 4.5:1, for main body text over tinted surfaces).   |
 | R16  | With "Hide music videos" on, YouTube Music's Now Playing page shows no video or album art and the queue fills the width; playback continues. Toggling it updates open tabs without a reload. |
+| R17  | With "Initials instead of thumbnails" on, the song playing and song rows (queue, search, playlists, albums) show title and artist initials instead of thumbnails, updating when songs change; artist, album and playlist images are untouched. |
+| R18  | With "Hide YouTube's other rows" on, the home page shows only Listen again, Song mixes and the related rows, and loads no more rows on scroll. Clicking any of their titles collapses/expands it, and that survives a reload. |
+| R19  | With "Related rows" on, the home page shows three 3×3 rows below Song mixes, each of songs related to a different kind of music in Song mixes; songs play when clicked. |
 
 ## 7. Testing
 
@@ -593,6 +772,24 @@ profile to test R13.
     width, audio keeps playing. Switch Up next / Lyrics / Related tabs,
     navigate to another page and back, reload: it stays hidden. Turn it off:
     the original layout returns without a reload.
+7b. With "Initials instead of thumbnails" on (the default): the player bar,
+    the Now Playing art (with "Hide music videos" off), every queue row and
+    the song/video rows of a search show title initials over artist
+    initials; the artist result and album rows keep their pictures. Skip
+    songs and scroll the queue: initials update. Turn it off: the real
+    thumbnails return without a reload.
+7c. Fresh profile, defaults: the home page shows Song mixes (it arrives in
+    a later batch for new listeners) and nothing else from YouTube; no
+    related rows and no requests to `youtubei/v1/next`. On the settings page
+    tick "Related rows": Firefox asks to share website content. Decline: it
+    stays off. Allow: three "More like …" rows appear below Song mixes, each
+    fitting a different part of Song mixes (console: "related rows from Song
+    mixes"), sharing no songs with Song mixes or each other. Revoke the
+    permission in about:addons: the setting turns off. Signed in: Listen
+    again shows 48 px initials in the Song mixes layout. Click a song: it
+    plays with its radio queue. Click "Song mixes" and a related row's
+    title: they collapse; reload: still collapsed. Open and close Up next
+    from the player bar: the home page doesn't flash YouTube's layout.
 
 **Generic mode and forced dark**
 
@@ -645,8 +842,8 @@ Optional: `npx web-ext lint --ignore-files spec.md privacy.md`.
 - Source lives at <https://github.com/PocketStudiosLLC/Firefox-Custom-Display>.
 - Published on AMO as a new listing under the new developer account. The
   `gecko.id` must not be changed after the first submission.
-- Build with `npx web-ext build --ignore-files spec.md privacy.md` →
-  `web-ext-artifacts/custom_display-3.0.0.zip`.
+- Build with `npx web-ext build --ignore-files spec.md privacy.md thumbnail.png` →
+  `web-ext-artifacts/custom_display-3.1.0.zip`.
 - For permanent install outside AMO, the add-on must be signed (via AMO
   unlisted submission) or used in Firefox Developer Edition/Nightly with
   `xpinstall.signatures.required = false`.

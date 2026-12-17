@@ -39,8 +39,31 @@
           <span class="hint">Hides the video and album art on the Now Playing page so the queue fills the screen. Music keeps playing; this only changes what's shown.</span>
         </span>
       </label>
+      <label class="toggle">
+        <input id="ytm-initials" type="checkbox">
+        <span>
+          <strong>Initials instead of thumbnails</strong>
+          <span class="hint">Replaces song thumbnails (player, queue, search results, playlists) with the first letter of each word of the song title, and below it the first letter of each word of the artist or channel name.</span>
+        </span>
+      </label>
+      <label class="toggle">
+        <input id="ytm-hide-mixes" type="checkbox">
+        <span>
+          <strong>Hide YouTube's other rows</strong>
+          <span class="hint">The home page keeps only Listen again, Song mixes and the related rows. Rows like "The holiday season", "Throwbacks" and "Listen together" are removed. Click a row's title to collapse it.</span>
+        </span>
+      </label>
+      <label class="toggle">
+        <input id="ytm-related-rows" type="checkbox">
+        <span>
+          <strong>Related rows</strong>
+          <span class="hint">Adds three rows of 9 songs below Song mixes, one for each of three different kinds of music in your Song mixes, made of songs related to them. They change each time you reload.</span>
+          <span class="hint consent">To find related songs, the IDs of the songs in your Song mixes are sent to YouTube Music (signed out, not linked to your account), so Firefox asks for your permission to share website content when you turn this on. Off by default.</span>
+        </span>
+      </label>
     </section>
   </main>
+  <script src="../ytm-settings.js"></script>
   <script src="upload.js"></script>
 </body>
 </html>

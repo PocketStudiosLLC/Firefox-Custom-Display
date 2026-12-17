@@ -37,3 +37,20 @@ browser.runtime.onStartup.addListener(updateBadge);
 browser.runtime.onInstalled.addListener(async () => {
   if (!(await updateBadge())) browser.runtime.openOptionsPage();
 });
+
+// "Related rows" (YouTube Music) only runs with the optional "websiteContent"
+// data collection permission. If the user takes it back (about:addons →
+// Permissions), or it's missing at startup, turn the setting off too, since
+// content scripts can't check permissions themselves.
+const RELATED_CONSENT = { data_collection: ["websiteContent"] };
+
+async function syncRelatedRows() {
+  if (!(await browser.permissions.contains(RELATED_CONSENT))) {
+    const { ytmRelatedRows } = await browser.storage.local.get("ytmRelatedRows");
+    if (ytmRelatedRows) await browser.storage.local.set({ ytmRelatedRows: false });
+  }
+}
+
+browser.permissions.onRemoved.addListener(syncRelatedRows);
+browser.runtime.onStartup.addListener(syncRelatedRows);
+syncRelatedRows();

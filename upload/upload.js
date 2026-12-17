@@ -118,12 +118,53 @@ checkAccess();
 
 browser.storage.local.get(["customBackground", "customBackgroundUpdated"]).then(showCurrent);
 
-// YouTube Music: hide music videos. youtube-music.js picks up the change in
-// open tabs through storage.onChanged.
-const hideVideo = document.getElementById("ytm-hide-video");
-browser.storage.local.get("ytmHideVideo").then(({ ytmHideVideo }) => {
-  hideVideo.checked = !!ytmHideVideo;
+// YouTube Music options (defaults in ytm-settings.js). youtube-music.js picks
+// up changes in open tabs through storage.onChanged.
+const ytmBoxes = [
+  ["ytm-hide-video", "ytmHideVideo"],
+  ["ytm-initials", "ytmInitialsThumb"],
+  ["ytm-hide-mixes", "ytmHideMixes"],
+  ["ytm-related-rows", "ytmRelatedRows"],
+];
+
+for (const [id, key] of ytmBoxes) {
+  const box = document.getElementById(id);
+  box.checked = YTM_DEFAULTS[key];
+  if (key === "ytmRelatedRows") continue;
+  box.addEventListener("change", () => {
+    browser.storage.local.set({ [key]: box.checked });
+  });
+}
+
+// "Related rows" sends Song mixes song IDs to YouTube Music, so turning it on
+// asks for Firefox's optional "website content" data collection permission;
+// it stays off if that's declined. Turning it off gives the permission back.
+// (permissions.request must be the first call in the click handler, or
+// Firefox no longer treats it as coming from the click.)
+const relatedBox = document.getElementById("ytm-related-rows");
+relatedBox.addEventListener("change", () => {
+  if (relatedBox.checked) {
+    browser.permissions.request(YTM_RELATED_CONSENT).then(
+      (granted) => {
+        relatedBox.checked = granted;
+        browser.storage.local.set({ ytmRelatedRows: granted });
+      },
+      () => {
+        relatedBox.checked = false;
+      }
+    );
+  } else {
+    browser.storage.local.set({ ytmRelatedRows: false });
+    browser.permissions.remove(YTM_RELATED_CONSENT).catch(() => {});
+  }
 });
-hideVideo.addEventListener("change", () => {
-  browser.storage.local.set({ ytmHideVideo: hideVideo.checked });
-});
+
+async function showYtmSettings() {
+  const stored = await browser.storage.local.get(YTM_DEFAULTS);
+  const consent = await browser.permissions.contains(YTM_RELATED_CONSENT).catch(() => false);
+  for (const [id, key] of ytmBoxes) {
+    document.getElementById(id).checked = !!stored[key] && (key !== "ytmRelatedRows" || consent);
+  }
+}
+showYtmSettings();
+browser.permissions.onRemoved.addListener(showYtmSettings);

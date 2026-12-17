@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Custom Display",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Custom wallpapers for YouTube and YouTube Music, with an option to hide music videos on YouTube Music. Also puts your wallpaper behind other websites, forcing light sites into dark mode.",
   "homepage_url": "https://github.com/PocketStudiosLLC/Firefox-Custom-Display",
   "icons": {
@@ -18,6 +18,7 @@
   },
   "action": {
     "default_title": "Custom Display: settings",
+    "default_area": "navbar",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -38,7 +39,7 @@
     {
       "matches": ["https://music.youtube.com/*"],
       "css": ["css/youtube-music.css"],
-      "js": ["content.js", "youtube-music.js"],
+      "js": ["content.js", "ytm-settings.js", "youtube-music.js"],
       "run_at": "document_start"
     },
     {
@@ -68,7 +69,8 @@
       "id": "custom-display@pocketstudios",
       "strict_min_version": "142.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": ["none"],
+        "optional": ["websiteContent"]
       }
     }
   }

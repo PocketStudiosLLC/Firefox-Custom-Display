@@ -127,3 +127,8 @@ section { margin-bottom: 24px; }
   font-size: 13px;
   margin-top: 2px;
 }
+
+.toggle + .toggle { margin-top: 8px; }
+
+
+.toggle .hint.consent { margin-top: 6px; font-style: italic; }
