@@ -10,7 +10,8 @@ feature on YouTube Music, which is off unless you turn it on and allow it
 
 ## What the extension stores
 
-- **Your background image.** If you upload a custom background, it is
+- **Your background images.** If you upload a custom background (one for
+  wide screens and, optionally, one for tall screens such as phones), it is
   stored in your browser using Firefox's local extension storage
   (`storage.local`). It is never uploaded anywhere. Before saving it, the
   extension re-encodes the image, which removes embedded metadata such as

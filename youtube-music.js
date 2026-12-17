@@ -277,6 +277,7 @@ async function fetchRadio(videoId) {
       videoId: r.videoId,
       title: runsText(r.title?.runs),
       artist: artistRuns.map((run) => run.text).join(", ") || firstPart(runsText(byline)),
+      artists: artistRuns.map((run) => run.text),
       artistIds: artistRuns.map((run) => run.navigationEndpoint.browseEndpoint.browseId),
       subtitle: runsText(byline),
       thumb: (thumbs.find((t) => t.width >= 120) || thumbs[thumbs.length - 1])?.url || "",
@@ -423,7 +424,7 @@ function groupRow(group, used) {
   }
   const names = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, 3);
   const title =
-    names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0] || "Song mixes";
+    names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0] || "your Song mixes";
   return { title, songs };
 }
 
@@ -459,6 +460,13 @@ function chooseRows(songMixes) {
         } catch (err) {
           console.warn("Custom Display: couldn't load a song's radio.", err);
           seed.radio = [];
+        }
+        // On phones Song mixes doesn't link its artists: take them from the
+        // song's own entry in its radio (normally the first).
+        const self = seed.radio.find((s) => s.videoId === seed.videoId);
+        if (!seed.artists.length && self) {
+          seed.artists = self.artists?.length ? self.artists : [self.artist].filter(Boolean);
+          seed.artistIds = self.artistIds;
         }
         seed.radioArtists = new Set([...seed.artistIds, ...seed.radio.flatMap((s) => s.artistIds)]);
       }
@@ -516,16 +524,40 @@ function buildRelated(rows) {
     const shelf = el("section", "cd-related-shelf");
     shelf.dataset.key = rowKey(i);
     const header = el("div", "cd-related-header");
+    const heading = el("div", "cd-related-heading");
     const title = el("h2", "cd-related-title", row.title);
     title.setAttribute("role", "button");
     title.tabIndex = 0;
-    header.append(el("div", "cd-related-strapline", "More like"), title);
+    heading.append(el("div", "cd-related-strapline", "More like"), title);
     const grid = el("div", "cd-related-grid");
     grid.append(...row.songs.map(songItem));
+    // Like Song mixes: columns of 3 songs that scroll sideways when they
+    // don't all fit (one column on phones), with arrows in the header.
+    const nav = el("div", "cd-related-nav");
+    for (const dir of [-1, 1]) {
+      const button = el("button", dir < 0 ? "cd-related-prev" : "cd-related-next");
+      button.type = "button";
+      button.setAttribute("aria-label", dir < 0 ? "Previous" : "Next");
+      button.addEventListener("click", () => {
+        grid.scrollBy({ left: dir * (grid.clientWidth + 24), behavior: "smooth" });
+      });
+      nav.append(button);
+    }
+    grid.addEventListener("scroll", () => updateArrows(shelf), { passive: true });
+    header.append(heading, nav);
     shelf.append(header, grid);
     section.append(shelf);
   });
   return section;
+}
+
+// Arrows: hidden when every column fits, each disabled at its end.
+function updateArrows(shelf) {
+  const grid = shelf.querySelector(".cd-related-grid");
+  const max = grid.scrollWidth - grid.clientWidth;
+  shelf.toggleAttribute("data-cd-scrolls", max > 1);
+  shelf.querySelector(".cd-related-prev").disabled = grid.scrollLeft <= 1;
+  shelf.querySelector(".cd-related-next").disabled = grid.scrollLeft >= max - 1;
 }
 
 function removeRelated() {
@@ -546,6 +578,7 @@ function updateRelated(shelves, kept) {
   }
   for (const shelf of section.children) {
     shelf.toggleAttribute("data-cd-collapsed", settings.ytmCollapsed.includes(shelf.dataset.key));
+    updateArrows(shelf);
   }
   // Lined up with the anchor shelf (its header, which stays visible when the
   // shelf is collapsed).
