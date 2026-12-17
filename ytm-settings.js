@@ -2,7 +2,7 @@
 // A missing storage key means the default below.
 const YTM_DEFAULTS = {
   ytmHideVideo: true,
-  ytmInitialsThumb: true,
+  ytmInitialsThumb: false,
   ytmHideMixes: true,
   // Off until the user turns it on and grants the "websiteContent" data
   // collection permission (it sends Song mixes song IDs to YouTube Music).

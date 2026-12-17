@@ -1,4 +1,4 @@
-// YouTube Music options (defaults in ytm-settings.js, all on). Playback,
+// YouTube Music options (defaults in ytm-settings.js). Playback,
 // audio and the Song/Video switch are never changed.
 //
 // - "Hide music videos" (ytmHideVideo): sets [data-cd-hide-video] on <html>;

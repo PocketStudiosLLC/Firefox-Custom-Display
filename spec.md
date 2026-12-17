@@ -13,8 +13,9 @@ hand-tuned stylesheets. On YouTube Music it also **hides music videos**
 (5.10), shows **initials instead of thumbnails** (5.11), trims the home
 page to **Listen again and Song mixes** (5.12) and adds three **related
 rows** of songs, one per kind of music in Song mixes (5.13). Home rows collapse
-by clicking their title. All of it is on by default except related rows,
-which share website content with YouTube Music and so are opt-in. It also puts the wallpaper behind **every other website**
+by clicking their title. Hiding videos and trimming the home page are on
+by default; initials are off by default; related rows share website
+content with YouTube Music and so are opt-in. It also puts the wallpaper behind **every other website**
 (`http://*/*`, `https://*/*`). Each page's opaque
 background layers are made transparent (or lightly tinted) so the wallpaper
 shows through behind the existing UI. **Light sites are forced into dark
@@ -382,8 +383,10 @@ A standalone extension page. It follows the system light/dark theme
    error messages.
 5. **YouTube Music** section: "Hide music videos" (5.10), "Initials instead
    of thumbnails" (5.11), "Hide YouTube's other rows" (5.12) and "Related
-   rows" (5.13) checkboxes, all on by default except "Related rows" (off,
-   opt-in with Firefox's data collection prompt, explained under it).
+   rows" (5.13) checkboxes. "Hide music videos" and "Hide YouTube's other
+   rows" are on by default, "Initials instead of thumbnails" is off, and
+   "Related rows" is off and opt-in with Firefox's data collection prompt
+   (explained under it).
    Changing one saves immediately; there is no Save button. The page loads
    `../ytm-settings.js` for the defaults.
 
@@ -579,7 +582,7 @@ artist/channel name (e.g. "Never Gonna Give You Up" by Rick Astley →
 `NGGYU` / `RA`). Lavender `#8B85FF` text on navy `#1F1D3A` (the icon's background).
 
 - Setting: `browser.storage.local` key `ytmInitialsThumb` (boolean, default
-  **on**: a missing key counts as on).
+  **off**: a missing key counts as off).
 - Where, and where the text comes from:
 
   | Place | Element | Title | Artist/channel |
@@ -772,7 +775,7 @@ profile to test R13.
     width, audio keeps playing. Switch Up next / Lyrics / Related tabs,
     navigate to another page and back, reload: it stays hidden. Turn it off:
     the original layout returns without a reload.
-7b. With "Initials instead of thumbnails" on (the default): the player bar,
+7b. Turn on "Initials instead of thumbnails" (off by default): the player bar,
     the Now Playing art (with "Hide music videos" off), every queue row and
     the song/video rows of a search show title initials over artist
     initials; the artist result and album rows keep their pictures. Skip
