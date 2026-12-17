@@ -101,3 +101,34 @@ section { margin-bottom: 24px; }
   color: var(--bg);
   cursor: pointer;
 }
+
+.toggle {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.toggle .hint {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.toggle + .toggle { margin-top: 8px; }
+
+
+.toggle .hint.consent { margin-top: 6px; font-style: italic; }

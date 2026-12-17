@@ -1,6 +1,6 @@
 // Firefox only asks for website access on a fresh install. Over an earlier
 // install, or after the user switches it off in about:addons, access stays
-// ungranted and nothing is recolored. Until it's granted, the toolbar button
+// ungranted and nothing is restyled. Until it's granted, the toolbar button
 // shows a "!" badge and clicking it asks for access (Firefox only shows its
 // permission prompt in response to a click).
 const HOSTS = { origins: browser.runtime.getManifest().host_permissions };
@@ -13,7 +13,7 @@ async function updateBadge() {
   browser.action.setBadgeText({ text: granted ? "" : "!" });
   browser.action.setBadgeBackgroundColor({ color: "#d70022" });
   browser.action.setTitle({
-    title: granted ? TITLE : "Recolor for Firefox: click to allow on websites",
+    title: granted ? TITLE : "Custom Display: click to allow on websites",
   });
   return granted;
 }
@@ -37,3 +37,20 @@ browser.runtime.onStartup.addListener(updateBadge);
 browser.runtime.onInstalled.addListener(async () => {
   if (!(await updateBadge())) browser.runtime.openOptionsPage();
 });
+
+// "Related rows" (YouTube Music) only runs with the optional "websiteContent"
+// data collection permission. If the user takes it back (about:addons →
+// Permissions), or it's missing at startup, turn the setting off too, since
+// content scripts can't check permissions themselves.
+const RELATED_CONSENT = { data_collection: ["websiteContent"] };
+
+async function syncRelatedRows() {
+  if (!(await browser.permissions.contains(RELATED_CONSENT))) {
+    const { ytmRelatedRows } = await browser.storage.local.get("ytmRelatedRows");
+    if (ytmRelatedRows) await browser.storage.local.set({ ytmRelatedRows: false });
+  }
+}
+
+browser.permissions.onRemoved.addListener(syncRelatedRows);
+browser.runtime.onStartup.addListener(syncRelatedRows);
+syncRelatedRows();

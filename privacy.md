@@ -1,10 +1,12 @@
-# Privacy Policy for Recolor for Firefox
+# Privacy Policy for Custom Display
 
-Effective date: October 7, 2026
+Effective date: December 17, 2026
 
-Recolor for Firefox ("the extension") does not collect, store, sell or share
+Custom Display ("the extension") does not collect, store, sell or share
 any personal data or usage data. Nothing you do with the extension ever
-leaves your device.
+leaves your device. The one exception is the optional "Related rows"
+feature on YouTube Music, which is off unless you turn it on and allow it
+(see "Network requests" below).
 
 ## What the extension stores
 
@@ -14,33 +16,67 @@ leaves your device.
   extension re-encodes the image, which removes embedded metadata such as
   EXIF and location data.
 
+- **Your settings.** Which YouTube Music options are on ("Hide music
+  videos", "Initials instead of thumbnails", "Hide YouTube's other rows",
+  "Related rows") and which home page rows you collapsed, stored the same
+  way.
+- **Song radios.** For "Related rows", the public list of songs YouTube
+  Music queues after each song in your Song mixes (titles, artists,
+  thumbnail links), kept for up to 24 hours so it isn't fetched on every
+  visit.
+
 Nothing else is stored.
 
 ## What the extension does on websites
 
 To place your background behind websites and darken light pages, the
 extension reads the colors and layout of the pages you visit and changes
-how they look. This happens entirely inside your browser. The extension
-does not read, record or send page content, browsing history, form
-input, cookies or any other information.
+how they look. If "Initials instead of thumbnails" is on, it also reads
+the titles and artists of the songs shown on YouTube Music to draw their
+initials; these are used on the spot and never stored. This happens
+entirely inside your browser. Apart from this, the extension does not
+read, record or send page content, browsing history, form input, cookies
+or any other information.
+
+## Network requests
+
+"Related rows" is **off by default**. Turning it on in the extension's
+settings shows Firefox's permission prompt to share **website content**;
+it only runs if you allow it. While it is on, the extension asks YouTube
+Music
+(`music.youtube.com`) for the radio of each song in your Song mixes on the
+home page: the same list YouTube Music shows when you start a song's radio.
+Each request contains the ID of one of those songs, which YouTube itself
+recommended to you, and nothing else about you (apart from what any web
+request reveals, such as your IP address, to YouTube). The requests are
+sent **signed out**, without your cookies or account, so they are not tied
+to your YouTube account and don't affect your history or recommendations.
+Grouping the songs and picking the rows happens **inside your browser**.
+Clicking one of those songs opens it on YouTube Music like any other link.
+Turn "Related rows" off on the settings page, or remove the permission
+under about:addons → Custom Display → Permissions, and no requests are
+made (turning it off also gives the permission back).
 
 ## Permissions
 
-- **storage**: saves your background image locally, as described above.
-- **Access to websites**: lets the extension restyle the pages you visit.
-  It is used only to change how pages look.
+- **storage**: saves your background image and settings locally, as
+  described above.
+- **Access to websites**: lets the extension restyle the pages you visit,
+  and fetch song radios from YouTube Music as described above.
 
 ## What the extension does not do
 
 - No analytics, tracking, telemetry or advertising.
-- No accounts, sign-ins or remote servers.
-- No network requests to the developer or any third party.
+- No accounts, sign-ins or remote servers of its own.
+- No network requests to the developer or any third party; the only
+  requests are the signed-out radio requests to YouTube Music above.
 - No selling, sharing or transferring of data, because none is collected.
 
 ## Your control
 
 To delete everything the extension has stored, remove the extension
-from Firefox (about:addons). This deletes the saved background image.
+from Firefox (about:addons). This deletes the saved background image,
+settings and cached song radios.
 Because no data is collected, there is nothing held anywhere else to
 request, correct or delete.
 
@@ -58,4 +94,4 @@ introduces data collection would require your consent first.
 ## Contact
 
 Questions about this policy can be raised as an issue at
-https://github.com/Malverma/Firefox-Recolor/issues.
+https://github.com/PocketStudiosLLC/Firefox-Custom-Display/issues.

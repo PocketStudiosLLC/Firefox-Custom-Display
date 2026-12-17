@@ -1,14 +1,14 @@
-/* Recolor for Firefox: wallpaper behind any website. Visual only.
+/* Custom Display: wallpaper behind any website. Visual only.
 
    Nothing here applies until generic.js has measured the page and set
-   [data-fr] on <html>, along with --fr-base (the page's own background
-   color) and --fr-tint (that color, translucent, for readability). */
+   [data-cd] on <html>, along with --cd-base (the page's own background
+   color) and --cd-tint (that color, translucent, for readability). */
 
-html[data-fr] {
-  background-color: var(--fr-base) !important;
+html[data-cd] {
+  background-color: var(--cd-base) !important;
   background-image:
-    linear-gradient(var(--fr-tint), var(--fr-tint)),
-    var(--fr-bg-image, none) !important;
+    linear-gradient(var(--cd-tint), var(--cd-tint)),
+    var(--cd-bg-image, none) !important;
   background-position: center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
@@ -16,7 +16,7 @@ html[data-fr] {
 }
 
 /* Containers painted in the color behind them, and fades into that color. */
-html[data-fr] [data-fr-clear] {
+html[data-cd] [data-cd-clear] {
   background-color: transparent !important;
   background-image: none !important;
 }
@@ -24,26 +24,26 @@ html[data-fr] [data-fr-clear] {
 /* Small sticky or floating bars in the color behind them (search and chat
    boxes): see-through like the page, but blurred so scrolled content
    underneath stays out of the way. */
-html[data-fr] [data-fr-frost] {
+html[data-cd] [data-cd-frost] {
   background-color: transparent !important;
   backdrop-filter: blur(12px) !important;
 }
 
 /* Headers, sidebars and other opaque panels: their own color, translucent
-   and blurred. --fr-panel is set per element by generic.js. */
-html[data-fr] [data-fr-panel] {
-  background-color: var(--fr-panel) !important;
+   and blurred. --cd-panel is set per element by generic.js. */
+html[data-cd] [data-cd-panel] {
+  background-color: var(--cd-panel) !important;
   backdrop-filter: blur(12px) !important;
 }
 
 /* Panels that would end up light (e.g. a white sidebar on a dark page, or a
    dark header on a light page that gets inverted) are inverted on their own
    so they come out dark. Media inside is inverted back below. */
-html[data-fr]:not(:has(:fullscreen)) [data-fr-flip] {
+html[data-cd]:not(:has(:fullscreen)) [data-cd-flip] {
   filter: invert(1) hue-rotate(180deg) !important;
 }
 
-html[data-fr]:not([data-fr-invert]):not(:has(:fullscreen)) [data-fr-flip]
+html[data-cd]:not([data-cd-invert]):not(:has(:fullscreen)) [data-cd-flip]
   :is(img, video, canvas, iframe, embed, object, [style*="background-image"]):not([style*="background-image"] *) {
   filter: invert(1) hue-rotate(180deg) !important;
 }
@@ -56,29 +56,29 @@ html[data-fr]:not([data-fr-invert]):not(:has(:fullscreen)) [data-fr-flip]
    The filter sits on <html> because the root element is the one
    place a filter doesn't break position: fixed. Everything is switched off
    while something is fullscreen so fullscreen video is never inverted. */
-html[data-fr][data-fr-invert]:not(:has(:fullscreen)) {
+html[data-cd][data-cd-invert]:not(:has(:fullscreen)) {
   filter: invert(1) hue-rotate(180deg) !important;
-  background-color: var(--fr-base) !important;
+  background-color: var(--cd-base) !important;
   background-image: none !important;
 }
 
 /* The wallpaper gets its own fixed layer, inverted back like media. */
-html[data-fr][data-fr-invert]:not(:has(:fullscreen))::before {
+html[data-cd][data-cd-invert]:not(:has(:fullscreen))::before {
   content: "" !important;
   position: fixed !important;
   inset: 0 !important;
   z-index: -2147483647 !important;
   pointer-events: none !important;
   background-image:
-    linear-gradient(var(--fr-tint), var(--fr-tint)),
-    var(--fr-bg-image, none) !important;
+    linear-gradient(var(--cd-tint), var(--cd-tint)),
+    var(--cd-bg-image, none) !important;
   background-position: center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
   filter: invert(1) hue-rotate(180deg) !important;
 }
 
-html[data-fr][data-fr-invert]:not(:has(:fullscreen))
-  :is(img, video, canvas, iframe, embed, object, [style*="background-image"]):not([style*="background-image"] *, [data-fr-flip] *) {
+html[data-cd][data-cd-invert]:not(:has(:fullscreen))
+  :is(img, video, canvas, iframe, embed, object, [style*="background-image"]):not([style*="background-image"] *, [data-cd-flip] *) {
   filter: invert(1) hue-rotate(180deg) !important;
 }

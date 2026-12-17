@@ -1,11 +1,11 @@
-/* Recolor for Firefox: wallpaper behind YouTube Music. Visual only. */
+/* Custom Display: wallpaper behind YouTube Music. Visual only. */
 
 /* Wallpaper layer (with a dim tint baked in for readability). */
 html {
   background-color: #000 !important;
   background-image:
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
-    var(--fr-bg-image, none) !important;
+    var(--cd-bg-image, none) !important;
   background-position: center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
@@ -97,4 +97,261 @@ ytmusic-player-bar {
   background: rgba(0, 0, 0, 0.35) !important;
   backdrop-filter: blur(8px) !important;
   border-right-color: transparent !important;
+}
+
+/* "Hide music videos" setting (youtube-music.js sets [data-cd-hide-video]).
+   Hides the video / album-art pane on the Now Playing page and lets the
+   queue (Up next / Lyrics / Related) fill the width. Visual only. */
+html[data-cd-hide-video] ytmusic-player-page #main-panel {
+  display: none !important;
+}
+
+html[data-cd-hide-video] ytmusic-player-page #side-panel {
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: unset !important;
+}
+
+/* "Initials instead of thumbnails" setting (youtube-music.js sets
+   [data-cd-initials], marks song rows [data-cd-song], and puts an SVG of the
+   title initials over the artist initials in --cd-initials-image: on each
+   song row, and on <html> for the song playing). The real image is pushed
+   out of its own box with object-position and the SVG is painted as the
+   img's background, so thumbnails keep their exact size and layout. Covers
+   the player bar, the Now Playing art, the queue, and song rows in search
+   results, playlists, albums and artist pages. Visual only. */
+html[data-cd-initials] ytmusic-player-bar .thumbnail-image-wrapper img,
+html[data-cd-initials] ytmusic-player #song-image img,
+html[data-cd-initials] [data-cd-song] .left-items img,
+html[data-cd-initials] [data-cd-song] .image-wrapper img {
+  object-position: -100000px 0 !important;
+  background: #1f1d3a var(--cd-initials-image, none) center / cover no-repeat !important;
+}
+
+/* "Hide YouTube's other rows" setting. youtube-music.js marks, on the home
+   page, Listen again and Song mixes [data-cd-keep], every other row
+   [data-cd-hide], and the section list [data-cd-trim]. Hiding its
+   continuation spinner stops YouTube Music loading more rows that would only
+   be hidden. */
+html[data-cd-hide-mixes] [data-cd-hide],
+html[data-cd-hide-mixes] [data-cd-trim] > #continuations {
+  display: none !important;
+}
+
+/* Collapsible rows: clicking the title of a kept row or a related row toggles
+   [data-cd-collapsed] (youtube-music.js). A chevron after the title points
+   down when open, right when collapsed. */
+[data-cd-keep] ytmusic-carousel-shelf-basic-header-renderer .title,
+.cd-related-title {
+  cursor: pointer;
+}
+
+[data-cd-keep] ytmusic-carousel-shelf-basic-header-renderer .title::after,
+.cd-related-title::after {
+  content: "";
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  margin: 0 0 0.18em 0.45em;
+  border-right: 0.09em solid currentColor;
+  border-bottom: 0.09em solid currentColor;
+  vertical-align: middle;
+  transform: rotate(45deg);
+  opacity: 0.7;
+  transition: transform 0.15s;
+}
+
+[data-cd-collapsed] ytmusic-carousel-shelf-basic-header-renderer .title::after,
+[data-cd-collapsed] > .cd-related-title::after {
+  transform: rotate(-45deg);
+}
+
+ytmusic-carousel-shelf-renderer[data-cd-collapsed] ytmusic-carousel,
+ytmusic-carousel-shelf-renderer[data-cd-collapsed] #header-group > .button-group,
+.cd-related-shelf[data-cd-collapsed] .cd-related-grid {
+  display: none !important;
+}
+
+/* Listen again with initials on: laid out like Song mixes (4 rows of 48 px
+   thumbnails with the title and subtitle beside them, scrolling sideways in
+   columns a third of the width). */
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-carousel #items {
+  display: grid !important;
+  grid-template-rows: repeat(4, 48px) !important;
+  grid-auto-flow: column !important;
+  grid-template-columns: none !important;
+  grid-auto-columns: var(--cd-col, 288px) !important;
+  gap: 16px 24px !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 48px !important;
+  margin: 0 !important;
+  padding: 0 0 0 8px !important;
+  box-sizing: border-box !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer .image-wrapper {
+  flex: none !important;
+  width: 48px !important;
+  height: 48px !important;
+  margin: 0 16px 0 0 !important;
+  /* The card keeps its thumbnail square with padding-top: 100%. */
+  padding: 0 !important;
+  border-radius: 2px !important;
+  overflow: hidden !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer .image-wrapper * {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+/* The card's image is hidden until it loads, so the initials go on the
+   image box instead (see the img rule above). */
+html[data-cd-initials] [data-cd-keep="listen again"] [data-cd-song] .image-wrapper {
+  background: #1f1d3a var(--cd-initials-image, none) center / cover no-repeat !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] [data-cd-song] .image-wrapper img {
+  opacity: 0 !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer :is(#thumbnail-corner-overlay, ytmusic-item-thumbnail-overlay-renderer) {
+  display: none !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer .details {
+  flex: 1 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer :is(.title, .subtitle) {
+  display: block !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+  -webkit-line-clamp: 1 !important;
+  font-size: 16px !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer .substring-group {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer #inline-badges {
+  display: inline-flex !important;
+  flex: none !important;
+  width: auto !important;
+  margin: 0 4px 0 0 !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer #inline-badges:empty {
+  display: none !important;
+}
+
+html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-renderer .third-title {
+  display: none !important;
+}
+
+/* "Related rows" setting: youtube-music.js adds #cd-related below Song
+   mixes, with --cd-inset-left/right lining it up with that shelf. Each row
+   is a 3x3 grid matching the Song mixes shelf. */
+#cd-related {
+  padding: 0 var(--cd-inset-right, 0) 0 var(--cd-inset-left, 0);
+}
+
+.cd-related-shelf {
+  margin: 0 0 24px;
+  padding-top: 32px;
+}
+
+.cd-related-strapline {
+  margin: 0 0 4px;
+  color: rgba(255, 255, 255, 0.7);
+  font: 400 16px/1.2 Roboto, Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.cd-related-title {
+  margin: 0 0 16px;
+  color: #fff;
+  font: 700 34px/1.2 "YouTube Sans", Roboto, Arial, sans-serif;
+}
+
+.cd-related-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 48px;
+  gap: 16px 24px;
+}
+
+.cd-song {
+  display: flex;
+  padding-left: 8px;
+  align-items: center;
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.cd-song:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cd-song .left-items {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 0 16px 0 0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.cd-song .left-items img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cd-song-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: 16px/1.2 Roboto, Arial, sans-serif;
+}
+
+.cd-song-title,
+.cd-song-subtitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cd-song-title {
+  font-weight: 500;
+}
+
+.cd-song-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@media (max-width: 900px) {
+  .cd-related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
