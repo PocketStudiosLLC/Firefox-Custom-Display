@@ -102,11 +102,20 @@ ytmusic-player-bar {
 /* "Hide music videos" setting (youtube-music.js sets [data-cd-hide-video]).
    Hides the video / album-art pane on the Now Playing page and lets the
    queue (Up next / Lyrics / Related) fill the width. Visual only. */
-html[data-cd-hide-video] ytmusic-player-page #main-panel {
+html[data-cd-hide-video] ytmusic-player-page:not([is-mweb-modernization-enabled]) #main-panel {
   display: none !important;
 }
 
-html[data-cd-hide-video] ytmusic-player-page #side-panel {
+/* Phones (Firefox for Android gets the mobile layout,
+   [is-mweb-modernization-enabled]): the main panel also holds the playback
+   controls (title, seek bar, previous / play / next, repeat), and the queue
+   is a sheet over it. Hide only the video and its Song/Video switch. */
+html[data-cd-hide-video] ytmusic-player-page[is-mweb-modernization-enabled] #main-panel #av-id,
+html[data-cd-hide-video] ytmusic-player-page[is-mweb-modernization-enabled] #main-panel #music-player-wrapper {
+  display: none !important;
+}
+
+html[data-cd-hide-video] ytmusic-player-page:not([is-mweb-modernization-enabled]) #side-panel {
   margin: 0 !important;
   width: 100% !important;
   max-width: unset !important;
