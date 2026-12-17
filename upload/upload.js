@@ -3,22 +3,35 @@ const TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_SIDE = 3840;
 
-const preview = document.getElementById("preview");
-const label = document.getElementById("label");
-const dropzone = document.getElementById("dropzone");
 const input = document.getElementById("file");
 const status = document.getElementById("status");
+const slots = [...document.querySelectorAll(".slot")];
+let target = null; // the slot the file picker is choosing for
 
 function setStatus(text, kind) {
   status.textContent = text;
   status.className = "status" + (kind ? " " + kind : "");
 }
 
-function showCurrent({ customBackground, customBackgroundUpdated }) {
-  preview.src = customBackground || DEFAULT_URL;
-  label.textContent = customBackground
-    ? `Custom (uploaded ${new Date(customBackgroundUpdated).toLocaleString()})`
-    : "Default";
+// Wide: the uploaded image or the default. Tall: the uploaded image, or
+// "Same as wide screens" (content.js falls back to the wide one).
+async function showCurrent() {
+  const keys = slots.flatMap((slot) => [slot.dataset.key, slot.dataset.key + "Updated"]);
+  const stored = await browser.storage.local.get(keys);
+  for (const slot of slots) {
+    const key = slot.dataset.key;
+    const tall = key === "customBackgroundPortrait";
+    const img = slot.querySelector("img");
+    const label = slot.querySelector(".label");
+    const src = stored[key] || (tall ? "" : DEFAULT_URL);
+    img.hidden = !src;
+    if (src) img.src = src;
+    slot.querySelector(".empty")?.toggleAttribute("hidden", !!src);
+    slot.querySelector(".remove")?.toggleAttribute("hidden", !stored[key]);
+    label.textContent = stored[key]
+      ? `Custom (uploaded ${new Date(stored[key + "Updated"]).toLocaleString()})`
+      : tall ? "Same as wide screens" : "Default";
+  }
 }
 
 // Scale down to MAX_SIDE, re-encode as WebP (also strips EXIF/location data).
@@ -39,7 +52,7 @@ async function normalize(file) {
   });
 }
 
-async function handleFiles(files, extraNote = "") {
+async function handleFiles(slot, files, extraNote = "") {
   const file = files[0];
   if (!file) return;
   if (!TYPES.includes(file.type)) {
@@ -51,52 +64,64 @@ async function handleFiles(files, extraNote = "") {
     return;
   }
 
-  dropzone.classList.add("busy");
+  const zone = slot.querySelector(".dropzone");
+  zone.classList.add("busy");
   setStatus("Processing…");
   try {
-    const dataUrl = await normalize(file);
-    const data = { customBackground: dataUrl, customBackgroundUpdated: Date.now() };
-    await browser.storage.local.set(data);
-    showCurrent(data);
+    const key = slot.dataset.key;
+    await browser.storage.local.set({ [key]: await normalize(file), [key + "Updated"]: Date.now() });
+    await showCurrent();
     setStatus("Background updated. Open tabs have been updated." + extraNote, "ok");
   } catch (err) {
     setStatus(`Couldn't use that image: ${err.message || err}`, "error");
   } finally {
-    dropzone.classList.remove("busy");
+    zone.classList.remove("busy");
   }
 }
 
-dropzone.addEventListener("click", () => input.click());
-dropzone.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
+for (const slot of slots) {
+  const zone = slot.querySelector(".dropzone");
+  const choose = () => {
+    target = slot;
     input.click();
-  }
-});
+  };
+  zone.addEventListener("click", choose);
+  zone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose();
+    }
+  });
+  zone.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    zone.classList.add("drag-over");
+  });
+  zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("drag-over");
+  });
+  zone.addEventListener("dragleave", (e) => {
+    if (!zone.contains(e.relatedTarget)) zone.classList.remove("drag-over");
+  });
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("drag-over");
+    const files = e.dataTransfer.files;
+    handleFiles(slot, files, files.length > 1 ? " (Only the first file was used.)" : "");
+  });
+  slot.querySelector(".remove")?.addEventListener("click", async () => {
+    await browser.storage.local.remove([slot.dataset.key, slot.dataset.key + "Updated"]);
+    await showCurrent();
+    setStatus("Tall screens now use the wide-screen background.", "ok");
+  });
+}
+
 input.addEventListener("change", () => {
-  handleFiles(input.files);
+  if (target) handleFiles(target, input.files);
   input.value = "";
 });
 
-dropzone.addEventListener("dragenter", (e) => {
-  e.preventDefault();
-  dropzone.classList.add("drag-over");
-});
-dropzone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropzone.classList.add("drag-over");
-});
-dropzone.addEventListener("dragleave", (e) => {
-  if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove("drag-over");
-});
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropzone.classList.remove("drag-over");
-  const files = e.dataTransfer.files;
-  handleFiles(files, files.length > 1 ? " (Only the first file was used.)" : "");
-});
-
-// Stop Firefox from opening a file dropped outside the drop zone.
+// Stop Firefox from opening a file dropped outside a drop zone.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
 
@@ -116,7 +141,7 @@ browser.permissions.onAdded.addListener(checkAccess);
 browser.permissions.onRemoved.addListener(checkAccess);
 checkAccess();
 
-browser.storage.local.get(["customBackground", "customBackgroundUpdated"]).then(showCurrent);
+showCurrent();
 
 // YouTube Music options (defaults in ytm-settings.js). youtube-music.js picks
 // up changes in open tabs through storage.onChanged.

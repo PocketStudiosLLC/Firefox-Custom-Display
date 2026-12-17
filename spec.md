@@ -99,9 +99,14 @@ The extension must **not**:
 
 - Stored in `browser.storage.local` under the key `customBackground` as a data
   URL string, plus `customBackgroundUpdated` (timestamp in ms).
-- One image is shared by all sites.
-- Only one custom image exists at a time. Saving a new one overwrites the key,
-  so the previous upload is discarded.
+- Optional second image for tall screens (phones, portrait windows):
+  `customBackgroundPortrait` + `customBackgroundPortraitUpdated`. Used while
+  `(orientation: portrait)` matches; without it, tall screens use
+  `customBackground` (or the default). A landscape photo with `cover`
+  shows only a narrow middle strip on a phone, hence the separate slot.
+- Each image is shared by all sites.
+- One custom image per slot. Saving a new one overwrites that slot's key, so
+  the previous upload is discarded.
 - The bundled `background.jpg` file is never modified (extension files are
   read-only). "Replace" means the custom image takes precedence over it.
 - Accepted input types: PNG, JPEG, WebP. Max input file size: 20 MB.
@@ -292,25 +297,17 @@ site stylesheet through the `--cd-bg-image` custom property on `<html>`. Keeps
 open tabs in sync when the image changes.
 
 ```js
-const DEFAULT_URL = browser.runtime.getURL("images/background.jpg");
+// Simplified; content.js also hands the default over as a data: URL.
+const portrait = matchMedia("(orientation: portrait)");
+const backgrounds = {}; // customBackground, customBackgroundPortrait
 
-function apply(dataUrl) {
-  document.documentElement.style.setProperty(
-    "--cd-bg-image",
-    `url("${dataUrl || DEFAULT_URL}")`
-  );
+function apply() {
+  const url = (portrait.matches && backgrounds.customBackgroundPortrait) ||
+    backgrounds.customBackground || DEFAULT_URL;
+  document.documentElement.style.setProperty("--cd-bg-image", `url("${url}")`);
 }
-
-browser.storage.local.get("customBackground").then(
-  ({ customBackground }) => apply(customBackground),
-  () => apply(null)
-);
-
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && "customBackground" in changes) {
-    apply(changes.customBackground.newValue);
-  }
-});
+// Read both keys from storage.local, then apply(); re-apply on
+// storage.onChanged for either key and on portrait "change" (rotation).
 ```
 
 - The storage read is async. Until it resolves, each stylesheet shows its
@@ -380,12 +377,17 @@ A standalone extension page. It follows the system light/dark theme
 
 1. Heading: "Custom Display: settings". If website access isn't granted, an
    "Allow on all websites" box comes first.
-2. **Current background** preview: a 16:9 box showing the image in use, with
-   a label "Default" or "Custom (uploaded <date>)".
-3. **Drop zone**: a large dashed-border area reading "Drop an image here or
-   click to choose a file". Clicking it or pressing Enter/Space while it is
-   focused opens a hidden `<input type="file"
-   accept="image/png,image/jpeg,image/webp">`.
+2. **Backgrounds**: two slots side by side (stacked under 480 px), each a
+   dashed-border preview that is also its drop zone:
+   - **Wide screens** (16:9, `customBackground`): label "Default" or
+     "Custom (uploaded <date>)".
+   - **Tall screens (phones)** (9:19.5, `customBackgroundPortrait`): empty
+     ("Add a portrait photo", label "Same as wide screens") or the image
+     with a **Remove** button, which deletes the key so tall screens fall
+     back to the wide image.
+3. Clicking a slot or pressing Enter/Space on it opens the shared hidden
+   `<input type="file" accept="image/png,image/jpeg,image/webp">` for that
+   slot.
 4. A status line (`role="status"`, `aria-live="polite"`) for success and
    error messages.
 5. **YouTube Music** section: "Hide music videos" (5.10), "Initials instead
@@ -412,9 +414,9 @@ A standalone extension page. It follows the system light/dark theme
 1. Validate type (PNG/JPEG/WebP) and size (≤ 20 MB). On failure, show an
    error and change nothing.
 2. Normalize as described in 4.2.
-3. `browser.storage.local.set({ customBackground: dataUrl,
-   customBackgroundUpdated: Date.now() })`. This overwrites any previous
-   custom image.
+3. `browser.storage.local.set({ [key]: dataUrl, [key + "Updated"]:
+   Date.now() })` for the slot's key. This overwrites that slot's previous
+   image.
 4. Update the preview and show "Background updated. Open tabs have been
    updated."
 5. If decoding or saving fails, show the error and leave the stored image
@@ -726,7 +728,16 @@ popular artists.)
   per appearance at queue position `i`. Highest first, skipping Song mixes
   songs, songs already in an earlier row (by ID or title + artist) and a
   third song by the same artist; 9 picked at random from the best 15, so
-  reloads vary. Title: the group's three most frequent artist names.
+  reloads vary. Title: the group's three most frequent artist names. On
+  phones Song mixes doesn't link its artists, so a seed with none takes
+  its names and channel IDs from its own entry in its radio (radio songs
+  carry `artists`, the linked byline names).
+- **Layout**: columns of 3 songs filled top to bottom
+  (`grid-auto-flow: column`), 3 columns visible over 900 px, 2 down to
+  616 px, 1 on phones (title 24 px there). The grid scrolls sideways,
+  snapping to columns, and the header has ‹ › buttons like Song mixes
+  (scroll by one view); they show only when the columns don't all fit, each
+  disabled at its end (`data-cd-scrolls`).
 - Worked out once per page load; logged with `console.info` ("related rows
   from Song mixes: … (n songs)").
 - Page: `#cd-related` goes after Song mixes (else after Listen again, else

@@ -300,11 +300,76 @@ html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-render
   font: 700 34px/1.2 "YouTube Sans", Roboto, Arial, sans-serif;
 }
 
+/* Columns of 3 songs, filled top to bottom: 3 columns side by side on wide
+   screens, 2 on medium, 1 on phones, scrolling sideways (snapping to a
+   column) with the header arrows, like Song mixes. */
 .cd-related-grid {
+  --cd-cols: 3;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 48px;
+  grid-template-rows: repeat(3, 48px);
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--cd-cols) - 1) * 24px) / var(--cd-cols));
   gap: 16px 24px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.cd-related-grid > .cd-song {
+  scroll-snap-align: start;
+}
+
+.cd-related-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.cd-related-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.cd-related-nav {
+  display: none;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cd-related-shelf[data-cd-scrolls]:not([data-cd-collapsed]) .cd-related-nav {
+  display: flex;
+}
+
+.cd-related-nav button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.cd-related-nav button::before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateX(-2px) rotate(-45deg);
+}
+
+.cd-related-nav .cd-related-prev::before {
+  transform: translateX(2px) rotate(135deg);
+}
+
+.cd-related-nav button:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .cd-song {
@@ -361,6 +426,16 @@ html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-render
 
 @media (max-width: 900px) {
   .cd-related-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --cd-cols: 2;
+  }
+}
+
+/* Phones: one column at a time and a smaller title (artist names run long). */
+@media (max-width: 615px) {
+  .cd-related-grid {
+    --cd-cols: 1;
+  }
+  .cd-related-title {
+    font-size: 24px;
   }
 }

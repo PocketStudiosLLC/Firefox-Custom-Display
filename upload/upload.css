@@ -41,12 +41,27 @@ h1 { font-size: 24px; margin: 0 0 24px; }
 h2 { font-size: 16px; margin: 0 0 8px; }
 section { margin-bottom: 24px; }
 
+h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+
+.slots {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.slot:first-child { flex: 1; min-width: 0; }
+.slot:last-child { width: 160px; flex: none; }
+
 .preview {
-  aspect-ratio: 16 / 9;
+  position: relative;
   border-radius: 12px;
   overflow: hidden;
   background: #000;
 }
+
+.preview.wide { aspect-ratio: 16 / 9; }
+.preview.tall { aspect-ratio: 9 / 19.5; }
 
 .preview img {
   width: 100%;
@@ -55,25 +70,42 @@ section { margin-bottom: 24px; }
   display: block;
 }
 
-.label { color: var(--muted); margin: 8px 0 0; }
+.preview .empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 8px;
+  text-align: center;
+  color: #aaa;
+  font-size: 13px;
+}
+
+.label { color: var(--muted); margin: 8px 0 0; font-size: 13px; }
+
+.remove {
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
 
 .dropzone {
   border: 2px dashed var(--border);
-  border-radius: 12px;
-  padding: 40px 16px;
-  text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s;
 }
-
-.dropzone p { margin: 0; }
-.dropzone .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
 
 .dropzone:hover,
 .dropzone:focus-visible,
 .dropzone.drag-over {
   border-color: var(--accent);
-  background: var(--accent-bg);
   outline: none;
 }
 
@@ -132,3 +164,12 @@ section { margin-bottom: 24px; }
 
 
 .toggle .hint.consent { margin-top: 6px; font-style: italic; }
+
+.preview img[hidden],
+.preview .empty[hidden] { display: none; }
+
+@media (max-width: 480px) {
+  .slots { flex-direction: column; }
+  .slot:first-child, .slot:last-child { width: 100%; }
+  .preview.tall { width: 50%; }
+}
