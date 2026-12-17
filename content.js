@@ -19,7 +19,7 @@ function loadDefault() {
 
 async function apply(dataUrl) {
   const url = dataUrl || (await loadDefault());
-  document.documentElement.style.setProperty("--fr-bg-image", `url("${url}")`);
+  document.documentElement.style.setProperty("--cd-bg-image", `url("${url}")`);
 }
 
 browser.storage.local.get("customBackground").then(

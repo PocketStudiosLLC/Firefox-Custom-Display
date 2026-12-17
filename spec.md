@@ -1,14 +1,17 @@
-# Recolor for Firefox — Firefox Extension Spec
+# Custom Display — Firefox Extension Spec
 
-Repository: <https://github.com/Malverma/Firefox-Recolor>
+Repository: <https://github.com/PocketStudiosLLC/Firefox-Custom-Display>
 
-The add-on is named "Recolor for Firefox" because AMO doesn't allow the
-Firefox or Mozilla trademarks in names except in the "for Firefox" form.
+Custom Display is the successor to "Recolor for Firefox" (v2.x). It ships as
+a new add-on under a new AMO developer account, with a new add-on ID.
 
 ## 1. Overview
 
-**Recolor for Firefox** is a Firefox extension that puts a wallpaper image behind
-**every website** (`http://*/*`, `https://*/*`). Each page's opaque
+**Custom Display** is a Firefox extension focused on **YouTube and YouTube
+Music**: it puts a wallpaper image of your choice behind both sites, with
+hand-tuned stylesheets, and on YouTube Music it can **hide music videos**
+(section 5.10). It also puts the wallpaper behind **every other website**
+(`http://*/*`, `https://*/*`). Each page's opaque
 background layers are made transparent (or lightly tinted) so the wallpaper
 shows through behind the existing UI. **Light sites are forced into dark
 mode** so they match the wallpaper instead of clashing with it.
@@ -23,15 +26,16 @@ instead, because generic mode can't handle their custom theme systems:
 | YouTube Music  | `https://music.youtube.com/*`                          |
 
 The wallpaper defaults to the bundled `images/background.jpg`. The user can
-open a drag-and-drop upload page from the toolbar and drop in their own image,
-which **replaces** the current wallpaper on every site at once.
+open the settings page from the toolbar and drop in their own image, which
+**replaces** the current wallpaper on every site at once. The same page holds
+the YouTube Music options.
 
 The extension is **purely cosmetic**. It changes how sites look and nothing
-else.
+else. Hiding music videos only hides the video pane; playback is unchanged.
 
 History: this grew out of BetterYoutubeMusic (YouTube Music only,
 <https://github.com/Malverma/BetterYoutubeMusic>), which stays a separate
-project. Everything for Recolor for Firefox lives in the Firefox-Recolor repo.
+project. Everything for Custom Display lives in the Firefox-Custom-Display repo.
 
 ## 2. Goals
 
@@ -40,6 +44,8 @@ project. Everything for Recolor for Firefox lives in the Firefox-Recolor repo.
   wallpaper is visible.
 - Keep all text, icons, thumbnails, and controls readable.
 - Let the user upload their own wallpaper through a drag-and-drop page.
+- On YouTube Music, optionally hide the music video / album art on the Now
+  Playing page so the queue fills the screen.
 - A newly uploaded image replaces whatever wallpaper was in use (the default or
   a previous upload) on every site, and applies right away without a
   page reload.
@@ -55,8 +61,9 @@ The extension must **not**:
 - Make network requests. The default image ships inside the extension and
   uploaded images stay in local extension storage.
 - Change layout, sizing, spacing, fonts, or the colors of foreground elements
-  (text, buttons, icons, thumbnails).
-- Inject any UI (buttons, panels, overlays) into web pages. The upload UI
+  (text, buttons, icons, thumbnails). The one exception is the opt-in "Hide
+  music videos" setting on YouTube Music (section 5.10).
+- Inject any UI (buttons, panels, overlays) into web pages. The settings UI
   lives on its own extension page.
 - Touch iframes (embedded videos, ads, Gmail chat, comment widgets). Only
   the top-level page is styled.
@@ -87,7 +94,7 @@ The extension must **not**:
 - The bundled `background.jpg` file is never modified (extension files are
   read-only). "Replace" means the custom image takes precedence over it.
 - Accepted input types: PNG, JPEG, WebP. Max input file size: 20 MB.
-- Before saving, the upload page normalizes the image:
+- Before saving, the settings page normalizes the image:
   - Decode it with `createImageBitmap`.
   - If the longest side is over 3840 px, scale it down to 3840 px, keeping
     the aspect ratio.
@@ -101,16 +108,18 @@ The extension must **not**:
 ### 5.1 File Structure
 
 ```
-firefox-recolor/
+firefox-custom-display/
 ├── manifest.json
-├── background.js          (toolbar button → opens upload page)
+├── background.js          (toolbar button → opens settings page)
 ├── content.js             (sets the wallpaper URL; shared by all sites)
 ├── generic.js             (generic mode: finds and clears page backgrounds)
+├── youtube-music.js       (YouTube Music: "Hide music videos" setting)
 ├── css/
 │   ├── generic.css
+│   ├── gmail.css
 │   ├── youtube.css
 │   └── youtube-music.css
-├── upload/
+├── upload/                (settings page)
 │   ├── upload.html
 │   ├── upload.css
 │   └── upload.js
@@ -124,6 +133,7 @@ firefox-recolor/
 │   ├── icon-128.png
 │   └── source/icon.svg   (master artwork)
 ├── LICENSE
+├── privacy.md             (not packaged)
 └── spec.md                (not packaged)
 ```
 
@@ -132,10 +142,10 @@ firefox-recolor/
 ```json
 {
   "manifest_version": 3,
-  "name": "Recolor for Firefox",
-  "version": "2.0.2",
-  "description": "Puts a wallpaper of your choice behind every website, forcing light sites into dark mode, with tuned styles for YouTube and YouTube Music.",
-  "homepage_url": "https://github.com/Malverma/Firefox-Recolor",
+  "name": "Custom Display",
+  "version": "3.0.0",
+  "description": "Custom wallpapers for YouTube and YouTube Music, with an option to hide music videos on YouTube Music. Also puts your wallpaper behind other websites, forcing light sites into dark mode.",
+  "homepage_url": "https://github.com/PocketStudiosLLC/Firefox-Custom-Display",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -149,7 +159,7 @@ firefox-recolor/
     "scripts": ["background.js"]
   },
   "action": {
-    "default_title": "Recolor for Firefox: change background",
+    "default_title": "Custom Display: settings",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -170,7 +180,12 @@ firefox-recolor/
     {
       "matches": ["https://music.youtube.com/*"],
       "css": ["css/youtube-music.css"],
-      "js": ["content.js"],
+      "js": ["content.js", "youtube-music.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://mail.google.com/*"],
+      "css": ["css/gmail.css"],
       "run_at": "document_start"
     },
     {
@@ -192,7 +207,7 @@ firefox-recolor/
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "firefox-recolor@malverma",
+      "id": "custom-display@pocketstudios",
       "strict_min_version": "142.0",
       "data_collection_permissions": {
         "required": ["none"]
@@ -217,13 +232,14 @@ firefox-recolor/
   this from being usable to detect the extension.
 - Content scripts run in the top frame only (`all_frames` defaults to false),
   so iframes (Gmail chat, YouTube live chat, embeds) are never touched.
-- The extension ID changed from earlier versions, so Firefox treats it as a
-  new add-on. Old BetterYoutubeMusic/BetterYoutube installs should be removed
-  by hand.
+- The extension ID (`custom-display@pocketstudios`) is new: Custom Display
+  is listed on AMO as a new add-on, so Firefox treats it as separate from
+  Recolor for Firefox. Old Recolor / BetterYoutubeMusic / BetterYoutube
+  installs should be removed by hand, or both will restyle pages at once.
 
 ### 5.3 background.js
 
-Opens the upload page when the toolbar button is clicked. There is no popup:
+Opens the settings page when the toolbar button is clicked. There is no popup:
 Firefox closes popups when focus moves to a file manager or a file picker,
 which breaks drag-and-drop from the desktop. A full tab avoids that.
 
@@ -234,12 +250,15 @@ browser.action.onClicked.addListener(() => {
 ```
 
 `openOptionsPage()` focuses the existing upload tab if one is open. The same
-page is also reachable from `about:addons` → Recolor for Firefox → Preferences.
+page is also reachable from `about:addons` → Custom Display → Preferences.
+
+(The current background.js also handles the website-access badge and prompt
+described in 5.2.)
 
 ### 5.4 content.js
 
 Shared by all sites. Resolves which image to show and passes its URL to the
-site stylesheet through the `--fr-bg-image` custom property on `<html>`. Keeps
+site stylesheet through the `--cd-bg-image` custom property on `<html>`. Keeps
 open tabs in sync when the image changes.
 
 ```js
@@ -247,7 +266,7 @@ const DEFAULT_URL = browser.runtime.getURL("images/background.jpg");
 
 function apply(dataUrl) {
   document.documentElement.style.setProperty(
-    "--fr-bg-image",
+    "--cd-bg-image",
     `url("${dataUrl || DEFAULT_URL}")`
   );
 }
@@ -265,7 +284,7 @@ browser.storage.onChanged.addListener((changes, area) => {
 ```
 
 - The storage read is async. Until it resolves, each stylesheet shows its
-  fallback color (`var(--fr-bg-image, none)`), so the default image never
+  fallback color (`var(--cd-bg-image, none)`), so the default image never
   flashes before a custom one.
 - The script must not touch the DOM in any other way, listen to page events,
   or talk to the page's scripts.
@@ -275,7 +294,7 @@ browser.storage.onChanged.addListener((changes, area) => {
 Every dedicated site stylesheet follows the same pattern:
 
 1. **Wallpaper layer** on `html`: fallback color matching the site's own
-   background, then a tint gradient over `var(--fr-bg-image, none)`, with
+   background, then a tint gradient over `var(--cd-bg-image, none)`, with
    `center / cover no-repeat fixed`.
 2. **Transparent surfaces**: the site's page-level containers get
    `background: transparent !important`.
@@ -322,14 +341,15 @@ Carried over from BetterYoutubeMusic v1 (only the variable name changed):
 - Readability: nav bar `rgba(0,0,0,0.45)`, player bar `rgba(0,0,0,0.55)` +
   blur 12px, guide `rgba(0,0,0,0.35)` + blur 8px.
 
-### 5.8 Upload page (`upload/upload.html`, `upload.css`, `upload.js`)
+### 5.8 Settings page (`upload/upload.html`, `upload.css`, `upload.js`)
 
 A standalone extension page. It follows the system light/dark theme
 (`prefers-color-scheme`) and has no external resources.
 
 #### Layout
 
-1. Heading: "Recolor for Firefox: background".
+1. Heading: "Custom Display: settings". If website access isn't granted, an
+   "Allow on all websites" box comes first.
 2. **Current background** preview: a 16:9 box showing the image in use, with
    a label "Default" or "Custom (uploaded <date>)".
 3. **Drop zone**: a large dashed-border area reading "Drop an image here or
@@ -338,6 +358,8 @@ A standalone extension page. It follows the system light/dark theme
    accept="image/png,image/jpeg,image/webp">`.
 4. A status line (`role="status"`, `aria-live="polite"`) for success and
    error messages.
+5. **YouTube Music** section: a "Hide music videos" checkbox (section 5.10).
+   Changing it saves immediately; there is no Save button.
 
 #### Drag-and-drop behavior
 
@@ -376,11 +398,11 @@ common theme variables, so the background is found by measuring the page.
      no `background-image`) on `body`, then `html`, then the first large
      child/grandchild of `body`. Fallback: white. Colors are resolved to sRGB
      through a 1×1 canvas so any CSS color syntax works.
-  2. Set `--fr-base` (base color) on `<html>`. If the base color is light
-     (luminance > 128), set `data-fr-invert` on `<html>` (forced dark mode,
-     below) and `--fr-tint: rgba(0, 0, 0, 0.6)`. Otherwise set `--fr-tint`
+  2. Set `--cd-base` (base color) on `<html>`. If the base color is light
+     (luminance > 128), set `data-cd-invert` on `<html>` (forced dark mode,
+     below) and `--cd-tint: rgba(0, 0, 0, 0.6)`. Otherwise set `--cd-tint`
      to the base color at 0.55 alpha.
-  3. Set `data-fr` on `<html>`. Every rule in `generic.css` is gated on it,
+  3. Set `data-cd` on `<html>`. Every rule in `generic.css` is gated on it,
      so nothing changes before this point and non-HTML documents are never
      styled.
 
@@ -400,18 +422,18 @@ common theme variables, so the background is found by measuring the page.
   listbox, tooltip).
 - Elements with a plain opaque background (alpha ≥ 0.9, no
   `background-image`) are classified as:
-  - **Clear** (`data-fr-clear` → transparent): its color is within RGB
+  - **Clear** (`data-cd-clear` → transparent): its color is within RGB
     distance 30 of the color behind it, it isn't `absolute`/`fixed`/`sticky`,
     and it isn't in an overlay. This covers wrappers, cards, search result
     boxes, and buttons painted in the page or panel color. Clearing these is
     visually neutral on its own; once what's behind them is cleared too, the
     wallpaper shows through.
-  - **Panel** (`data-fr-panel`): layout-sized (≥ 50% of the viewport's width
+  - **Panel** (`data-cd-panel`): layout-sized (≥ 50% of the viewport's width
     **or** height, ≥ 24 px in the other dimension), not in an overlay, and
     not cleared, e.g. a white sticky header, a gray sidebar, a colored nav
     bar, a content column, a fixed app shell. It gets its own color at 0.6
-    alpha (`--fr-panel`) plus `backdrop-filter: blur(12px)`.
-  - **Flip** (`data-fr-flip`, panels only): a panel that would otherwise end
+    alpha (`--cd-panel`) plus `backdrop-filter: blur(12px)`.
+  - **Flip** (`data-cd-flip`, panels only): a panel that would otherwise end
     up light is inverted on its own (`invert(1) hue-rotate(180deg)`), so
     light panels with dark text/buttons come out dark. "Ends up light" = the
     panel is light on a page that isn't inverted, or dark on a page that is.
@@ -430,24 +452,24 @@ common theme variables, so the background is found by measuring the page.
 **generic.css**
 
 ```css
-html[data-fr] {
-  background-color: var(--fr-base) !important;
+html[data-cd] {
+  background-color: var(--cd-base) !important;
   background-image:
-    linear-gradient(var(--fr-tint), var(--fr-tint)),
-    var(--fr-bg-image, none) !important;
+    linear-gradient(var(--cd-tint), var(--cd-tint)),
+    var(--cd-bg-image, none) !important;
   /* center / cover / no-repeat / fixed */
 }
 
-html[data-fr] [data-fr-clear] {
+html[data-cd] [data-cd-clear] {
   background-color: transparent !important;
 }
 
-html[data-fr] [data-fr-panel] {
-  background-color: var(--fr-panel) !important;
+html[data-cd] [data-cd-panel] {
+  background-color: var(--cd-panel) !important;
   backdrop-filter: blur(12px) !important;
 }
 
-html[data-fr]:not(:has(:fullscreen)) [data-fr-flip] {
+html[data-cd]:not(:has(:fullscreen)) [data-cd-flip] {
   filter: invert(1) hue-rotate(180deg) !important;
 }
 ```
@@ -461,7 +483,7 @@ Light pages would otherwise put dark text over a dark wallpaper (or need a
 heavy white tint that hides the wallpaper). Instead they're turned dark with
 a color inversion, the same approach as Dark Reader's "filter" mode:
 
-- `html[data-fr-invert]` gets `filter: invert(1) hue-rotate(180deg)`.
+- `html[data-cd-invert]` gets `filter: invert(1) hue-rotate(180deg)`.
   `hue-rotate` brings colors back near their original hue, so white → near
   black, dark text → light, blue links stay blue-ish. The filter goes on
   `<html>` because a filter on the root element is the one case that doesn't
@@ -499,6 +521,30 @@ a color inversion, the same approach as Dark Reader's "filter" mode:
 - Like any visual change, a page's own scripts can read the computed
   background, including a custom image's data URL.
 
+### 5.10 YouTube Music: Hide music videos (`youtube-music.js`)
+
+Same behavior as the "YouTube Music Video Disabler" add-on
+(<https://github.com/luimu64/yt-music-video-disabler>): on the Now Playing
+page, the left pane (the music video or album art, `ytmusic-player-page
+#main-panel`) is hidden and the right pane (Up next / Lyrics / Related,
+`ytmusic-player-page #side-panel`) is widened to the full width.
+
+- Setting: `browser.storage.local` key `ytmHideVideo` (boolean, default
+  off).
+- `youtube-music.js` (content script on `music.youtube.com`, after
+  `content.js`) reads the setting and toggles `data-cd-hide-video` on
+  `<html>`. It listens to `storage.onChanged`, so open tabs switch at once
+  without a reload.
+- `css/youtube-music.css`, gated on `html[data-cd-hide-video]`:
+  `#main-panel` → `display: none`; `#side-panel` → `margin: 0; width: 100%;
+  max-width: unset`.
+- Done in CSS rather than by editing the DOM once (as the original add-on
+  does), so it survives YouTube Music's in-app navigation and re-renders,
+  and turning it off restores the page exactly.
+- Visual only: the video element keeps playing (audio is unaffected), the
+  Song/Video switch is left alone, and no bandwidth is saved. The player bar
+  and its thumbnail are unchanged.
+
 ## 6. Behavior Requirements
 
 | ID   | Requirement                                                                                     |
@@ -512,13 +558,14 @@ a color inversion, the same approach as Dark Reader's "filter" mode:
 | R6   | Playback, search, email, controls, and navigation work exactly as without the extension.        |
 | R7   | The extension makes no network requests.                                                        |
 | R8   | Iframes, non-HTML documents, and browser-protected pages are never changed.                       |
-| R9   | The toolbar button opens the upload page (or focuses it if already open).                       |
+| R9   | The toolbar button opens the settings page (or focuses it if already open).                       |
 | R10  | Dropping or choosing a valid image replaces the wallpaper on all open tabs within ~1 s, without a reload. |
 | R11  | Only one custom image is stored; a new upload overwrites the previous one.                       |
 | R12  | Invalid files (wrong type, too large, corrupt) show an error and leave the current wallpaper unchanged. |
 | R13  | The custom image survives browser restarts.                                                     |
 | R14  | Disabling the extension fully restores each site's original look. Removing it also deletes the stored image. |
 | R15  | Text contrast stays readable (target WCAG AA, 4.5:1, for main body text over tinted surfaces).   |
+| R16  | With "Hide music videos" on, YouTube Music's Now Playing page shows no video or album art and the queue fills the width; playback continues. Toggling it updates open tabs without a reload. |
 
 ## 7. Testing
 
@@ -541,6 +588,11 @@ profile to test R13.
 5. Visit Home, Explore, Library, a search, an artist, an album, a playlist.
 6. Play a song and open Now Playing (Song and Video modes).
 7. Open a track menu and "Save to playlist". They are opaque.
+7a. Turn on "Hide music videos" on the settings page with a song playing on
+    Now Playing. The video/album art disappears at once, the queue fills the
+    width, audio keeps playing. Switch Up next / Lyrics / Related tabs,
+    navigate to another page and back, reload: it stays hidden. Turn it off:
+    the original layout returns without a reload.
 
 **Generic mode and forced dark**
 
@@ -568,9 +620,9 @@ profile to test R13.
 15. Open a direct image URL and a `.txt` file URL. They are unchanged.
 16. A page with an embedded YouTube video: the embed itself is unchanged.
 
-**Upload page**
+**Settings page**
 
-17. Click the toolbar button. The upload page opens. Click again; the same
+17. Click the toolbar button. The settings page opens. Click again; the same
     tab is focused.
 18. Drag a JPEG from the file manager onto the drop zone. After the drop, the
     preview and every open tab switch to the new image.
@@ -590,21 +642,26 @@ Optional: `npx web-ext lint --ignore-files spec.md privacy.md`.
 
 ## 8. Packaging & Distribution
 
-- Source lives at <https://github.com/Malverma/Firefox-Recolor>.
+- Source lives at <https://github.com/PocketStudiosLLC/Firefox-Custom-Display>.
+- Published on AMO as a new listing under the new developer account. The
+  `gecko.id` must not be changed after the first submission.
 - Build with `npx web-ext build --ignore-files spec.md privacy.md` →
-  `web-ext-artifacts/recolor_for_firefox-2.0.2.zip`.
+  `web-ext-artifacts/custom_display-3.0.0.zip`.
 - For permanent install outside AMO, the add-on must be signed (via AMO
   unlisted submission) or used in Firefox Developer Edition/Nightly with
   `xpinstall.signatures.required = false`.
 
 ## 9. Future Ideas
 
+- More YouTube / YouTube Music options on the settings page (e.g. a switch to
+  turn the wallpaper off on non-YouTube sites).
+
 - Per-site wallpapers and per-site on/off toggles (e.g. to turn generic
   mode off on a site where it misbehaves).
 - A "Reset to default" button.
-- Sliders for dim/blur strength on the upload page.
+- Sliders for dim/blur strength on the settings page.
 - Dedicated stylesheets for more sites where generic mode falls short.
 - Remember per-site light/dark detection to avoid the brief white flash.
 - A toggle to turn forced dark mode off.
-- Paste an image from the clipboard on the upload page.
+- Paste an image from the clipboard on the settings page.
 - Animated (GIF/WebP) wallpapers.

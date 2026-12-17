@@ -1,11 +1,11 @@
-/* Recolor for Firefox: wallpaper behind YouTube Music. Visual only. */
+/* Custom Display: wallpaper behind YouTube Music. Visual only. */
 
 /* Wallpaper layer (with a dim tint baked in for readability). */
 html {
   background-color: #000 !important;
   background-image:
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
-    var(--fr-bg-image, none) !important;
+    var(--cd-bg-image, none) !important;
   background-position: center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
@@ -97,4 +97,17 @@ ytmusic-player-bar {
   background: rgba(0, 0, 0, 0.35) !important;
   backdrop-filter: blur(8px) !important;
   border-right-color: transparent !important;
+}
+
+/* "Hide music videos" setting (youtube-music.js sets [data-cd-hide-video]).
+   Hides the video / album-art pane on the Now Playing page and lets the
+   queue (Up next / Lyrics / Related) fill the width. Visual only. */
+html[data-cd-hide-video] ytmusic-player-page #main-panel {
+  display: none !important;
+}
+
+html[data-cd-hide-video] ytmusic-player-page #side-panel {
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: unset !important;
 }

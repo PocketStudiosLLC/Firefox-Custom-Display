@@ -1,14 +1,14 @@
 // Generic mode: every website without a dedicated stylesheet.
 //
 // Finds the page's base background color, then marks every element painted
-// in the same color as what's behind it with [data-fr-clear] so
+// in the same color as what's behind it with [data-cd-clear] so
 // css/generic.css can make it transparent. Opaque headers, sidebars and
-// columns in other colors become translucent panels [data-fr-panel], flipped
-// [data-fr-flip] when they would otherwise end up light. Sticky bars and
-// search-box shells in the color behind them are frosted [data-fr-frost].
+// columns in other colors become translucent panels [data-cd-panel], flipped
+// [data-cd-flip] when they would otherwise end up light. Sticky bars and
+// search-box shells in the color behind them are frosted [data-cd-frost].
 // Popups and anything
 // with its own background image are left alone. Light pages are also marked
-// [data-fr-invert] to force them dark.
+// [data-cd-invert] to force them dark.
 (() => {
   if (!/^(text\/html|application\/xhtml\+xml)$/.test(document.contentType)) return;
 
@@ -185,14 +185,14 @@
 
   function apply(el, result) {
     if (result.kind === "clear") {
-      el.setAttribute("data-fr-clear", "");
+      el.setAttribute("data-cd-clear", "");
     } else if (result.kind === "frost") {
-      el.setAttribute("data-fr-frost", "");
+      el.setAttribute("data-cd-frost", "");
     } else if (result.kind === "panel") {
       const { r, g, b } = result.color;
-      el.style.setProperty("--fr-panel", `rgba(${r}, ${g}, ${b}, 0.6)`);
-      el.setAttribute("data-fr-panel", "");
-      if (result.flip) el.setAttribute("data-fr-flip", "");
+      el.style.setProperty("--cd-panel", `rgba(${r}, ${g}, ${b}, 0.6)`);
+      el.setAttribute("data-cd-panel", "");
+      if (result.flip) el.setAttribute("data-cd-flip", "");
     }
   }
 
@@ -277,15 +277,15 @@
     base = findBase();
     const { r, g, b } = base;
     pageInverted = isLight(base);
-    root.style.setProperty("--fr-base", `rgb(${r}, ${g}, ${b})`);
+    root.style.setProperty("--cd-base", `rgb(${r}, ${g}, ${b})`);
     if (pageInverted) {
       // Light pages are forced dark (see "Forced dark mode" in generic.css).
-      root.style.setProperty("--fr-tint", "rgba(0, 0, 0, 0.6)");
-      root.setAttribute("data-fr-invert", "");
+      root.style.setProperty("--cd-tint", "rgba(0, 0, 0, 0.6)");
+      root.setAttribute("data-cd-invert", "");
     } else {
-      root.style.setProperty("--fr-tint", `rgba(${r}, ${g}, ${b}, 0.55)`);
+      root.style.setProperty("--cd-tint", `rgba(${r}, ${g}, ${b}, 0.55)`);
     }
-    root.setAttribute("data-fr", "");
+    root.setAttribute("data-cd", "");
     rootCtx = { behind: base, flipped: false, overlay: false, blurred: false };
     processTree(document.body, rootCtx);
     new MutationObserver(onMutations).observe(document.body, {

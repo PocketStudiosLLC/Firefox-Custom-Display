@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="256" height="256">
   <rect width="108" height="108" rx="24" fill="#1F1D3A"/>
-  <!-- Recolor: a color wheel of six overlapping petals. Violet #A78BFA
+  <!-- Custom Display: a color wheel of six overlapping petals. Violet #A78BFA
        petals, each outlined in the navy #1F1D3A background so they read
        apart, matching the Test Bed and Dimsplay icons. The first petal is
        drawn again at the end, half-clipped, so it tucks over the last one

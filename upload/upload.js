@@ -117,3 +117,13 @@ browser.permissions.onRemoved.addListener(checkAccess);
 checkAccess();
 
 browser.storage.local.get(["customBackground", "customBackgroundUpdated"]).then(showCurrent);
+
+// YouTube Music: hide music videos. youtube-music.js picks up the change in
+// open tabs through storage.onChanged.
+const hideVideo = document.getElementById("ytm-hide-video");
+browser.storage.local.get("ytmHideVideo").then(({ ytmHideVideo }) => {
+  hideVideo.checked = !!ytmHideVideo;
+});
+hideVideo.addEventListener("change", () => {
+  browser.storage.local.set({ ytmHideVideo: hideVideo.checked });
+});

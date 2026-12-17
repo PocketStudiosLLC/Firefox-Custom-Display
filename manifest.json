@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Recolor for Firefox",
-  "version": "2.0.2",
-  "description": "Puts a wallpaper of your choice behind every website, forcing light sites into dark mode, with tuned styles for YouTube and YouTube Music.",
-  "homepage_url": "https://github.com/Malverma/Firefox-Recolor",
+  "name": "Custom Display",
+  "version": "3.0.0",
+  "description": "Custom wallpapers for YouTube and YouTube Music, with an option to hide music videos on YouTube Music. Also puts your wallpaper behind other websites, forcing light sites into dark mode.",
+  "homepage_url": "https://github.com/PocketStudiosLLC/Firefox-Custom-Display",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -17,7 +17,7 @@
     "scripts": ["background.js"]
   },
   "action": {
-    "default_title": "Recolor for Firefox: change background",
+    "default_title": "Custom Display: settings",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -38,7 +38,7 @@
     {
       "matches": ["https://music.youtube.com/*"],
       "css": ["css/youtube-music.css"],
-      "js": ["content.js"],
+      "js": ["content.js", "youtube-music.js"],
       "run_at": "document_start"
     },
     {
@@ -65,7 +65,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "firefox-recolor@malverma",
+      "id": "custom-display@pocketstudios",
       "strict_min_version": "142.0",
       "data_collection_permissions": {
         "required": ["none"]

@@ -1,8 +1,8 @@
-# Privacy Policy for Recolor for Firefox
+# Privacy Policy for Custom Display
 
-Effective date: October 7, 2026
+Effective date: December 17, 2026
 
-Recolor for Firefox ("the extension") does not collect, store, sell or share
+Custom Display ("the extension") does not collect, store, sell or share
 any personal data or usage data. Nothing you do with the extension ever
 leaves your device.
 
@@ -13,6 +13,9 @@ leaves your device.
   (`storage.local`). It is never uploaded anywhere. Before saving it, the
   extension re-encodes the image, which removes embedded metadata such as
   EXIF and location data.
+
+- **Your settings.** Whether "Hide music videos" (YouTube Music) is on,
+  stored the same way.
 
 Nothing else is stored.
 
@@ -26,7 +29,8 @@ input, cookies or any other information.
 
 ## Permissions
 
-- **storage**: saves your background image locally, as described above.
+- **storage**: saves your background image and settings locally, as
+  described above.
 - **Access to websites**: lets the extension restyle the pages you visit.
   It is used only to change how pages look.
 
@@ -40,7 +44,8 @@ input, cookies or any other information.
 ## Your control
 
 To delete everything the extension has stored, remove the extension
-from Firefox (about:addons). This deletes the saved background image.
+from Firefox (about:addons). This deletes the saved background image
+and settings.
 Because no data is collected, there is nothing held anywhere else to
 request, correct or delete.
 
@@ -58,4 +63,4 @@ introduces data collection would require your consent first.
 ## Contact
 
 Questions about this policy can be raised as an issue at
-https://github.com/Malverma/Firefox-Recolor/issues.
+https://github.com/PocketStudiosLLC/Firefox-Custom-Display/issues.

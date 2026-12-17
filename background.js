@@ -1,6 +1,6 @@
 // Firefox only asks for website access on a fresh install. Over an earlier
 // install, or after the user switches it off in about:addons, access stays
-// ungranted and nothing is recolored. Until it's granted, the toolbar button
+// ungranted and nothing is restyled. Until it's granted, the toolbar button
 // shows a "!" badge and clicking it asks for access (Firefox only shows its
 // permission prompt in response to a click).
 const HOSTS = { origins: browser.runtime.getManifest().host_permissions };
@@ -13,7 +13,7 @@ async function updateBadge() {
   browser.action.setBadgeText({ text: granted ? "" : "!" });
   browser.action.setBadgeBackgroundColor({ color: "#d70022" });
   browser.action.setTitle({
-    title: granted ? TITLE : "Recolor for Firefox: click to allow on websites",
+    title: granted ? TITLE : "Custom Display: click to allow on websites",
   });
   return granted;
 }
