@@ -226,6 +226,9 @@ firefox-custom-display/
         "required": ["none"],
         "optional": ["websiteContent"]
       }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }
@@ -240,6 +243,10 @@ firefox-custom-display/
   (5.13), which sends Song mixes song IDs to YouTube Music. Mozilla counts
   that as transmitting website content even though it goes back to the
   same site.
+- `gecko_android` (min 142.0, as on desktop, for the built-in data
+  collection consent) lists it for Firefox for Android too; it is the same
+  package. Checked on a phone: the wallpaper, home page trimming and hide-video on
+  YouTube Music's mobile layout (5.10).
 - `storage` is the only API permission. `host_permissions` covers all
   `http`/`https` sites, so Firefox asks for "Access your data for all
   websites" at install. No `tabs` permission.
@@ -573,6 +580,16 @@ page, the left pane (the music video or album art, `ytmusic-player-page
 - Visual only: the video element keeps playing (audio is unaffected), the
   Song/Video switch is left alone, and no bandwidth is saved. The player bar
   and its thumbnail are unchanged.
+- **Phones** (Firefox for Android, tested in Nightly 164): YouTube Music
+  serves its mobile layout (`ytmusic-player-page[is-mweb-modernization-enabled]`),
+  where `#main-panel` also holds the playback controls (title, seek bar,
+  previous / play / next, repeat) and the queue is a sheet over it (tabs at
+  the bottom). There only `#main-panel #av-id` (Song/Video switch) and
+  `#main-panel #music-player-wrapper` (the video) are hidden, so the
+  controls stay over the wallpaper, and `#side-panel` is left as is. The
+  desktop rules apply only to `:not([is-mweb-modernization-enabled])`. The
+  same layout appears in a desktop window about 400 px wide, which is how
+  it can be checked on a PC.
 
 ### 5.11 YouTube Music: Initials instead of thumbnails
 
