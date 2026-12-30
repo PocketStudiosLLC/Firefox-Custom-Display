@@ -594,16 +594,22 @@ page, the left pane (the music video or album art, `ytmusic-player-page
   it can be checked on a PC.
 - **Phones: Up next first.** There the Now Playing page opens on the full
   player (`player-page-ui-state="FULL_PLAYER_VIEW"`). With the setting on,
-  starting a song opens Up next straight away instead: the script clicks
-  the first `tp-yt-paper-tab` (Up next), which switches YouTube Music to
+  starting a song opens Up next straight away instead: the script calls the
+  player page element's own `transition("TABS_VIEW")` (through
+  `wrappedJSObject`), falling back to clicking the first `tp-yt-paper-tab`
+  (Up next), which does the same but ignores clicks until the new song's
+  queue has loaded (~4 s on a phone). This switches YouTube Music to
   its tabs view (`TABS_VIEW`, a mini player at the top with play / next,
   the queue below). Tapping the mini player still opens the full player.
-  Only when a song was started: within 4 s of a click outside the player
-  (`ytmusic-player-page`, `ytmusic-player-bar`, `ytmusic-miniplayer`), or
-  10 s of the page loading on `/watch` (a related-row link); tapping the
-  player bar to open the full player is left alone. While waiting,
+  Only when a song was started: the last press before the player opened was
+  outside it (`ytmusic-player-page`, `ytmusic-player-bar`,
+  `ytmusic-miniplayer`), or the page loaded on `/watch` (a related-row
+  link); tapping the player bar to open the full player is left alone.
+  Presses are `pointerdown` events: on touch screens YouTube Music starts
+  the song from the touch and cancels the `click`. The script tries for
+  10 s from when the player opens. While waiting,
   `data-cd-upnext` on `<html>` hides `#main-panel` (`visibility: hidden`)
-  so the full player doesn't show for a moment first. The click is
+  so the full player doesn't show for a moment first. This is
   retried every 500 ms until the view switches. This doesn't depend on
   "Initials instead of thumbnails" (5.11).
 - **Phones held sideways**: YouTube Music makes the whole page fullscreen
@@ -611,7 +617,9 @@ page, the left pane (the music video or album art, `ytmusic-player-page
   `#side-panel` `display: none` and `inert`), which left Up next empty
   up to 3.1.2. With the setting on, once the tabs view is open the
   script leaves fullscreen (not before: leaving it from the full player
-  closes the Now Playing page) and clears `inert`; the CSS shows
+  closes the Now Playing page; if fullscreen arrives after the tabs view
+  opened, `player-ui-state` is `FULLSCREEN` again, so the tabs view is set
+  again first) and clears `inert`; the CSS shows
   `#side-panel` and hides the second player bar at the bottom.
 
 ### 5.11 YouTube Music: Initials instead of thumbnails

@@ -711,39 +711,78 @@ function rowBox(shelf) {
 // at the bottom. With videos hidden, starting a song opens Up next straight
 // away instead (YouTube Music's tabs view, with a mini player at the top);
 // the full player is a tap on that mini player away. Only when a song was
-// started (a click outside the player, or the page loaded on a song), not
-// when the player bar is tapped to open the full player.
-let upNextUntil = isPlayerPage() ? Date.now() + 10000 : 0;
+// started (the last press before the player opened was outside it, or the page
+// loaded on a song), not when the player bar is tapped to open the full
+// player.
+//
+// Presses are watched with pointerdown: on touch screens YouTube Music starts
+// a song from the touch itself and cancels the click, so no click event comes.
+// click is for the keyboard. Untrusted events (this script's own click on the tab)
+// don't count.
+let songPressed = isPlayerPage();
+let playerWasOpen = false;
+let upNextUntil = 0;
 let upNextClickedAt = 0;
 
-window.addEventListener(
-  "click",
-  (event) => {
-    if (!event.target.closest?.("ytmusic-player-page, ytmusic-player-bar, ytmusic-miniplayer")) {
-      upNextUntil = Date.now() + 4000;
-    }
-  },
-  true
-);
+for (const type of ["pointerdown", "click"]) {
+  window.addEventListener(
+    type,
+    (event) => {
+      if (!event.isTrusted) return;
+      songPressed = !event.target.closest?.("ytmusic-player-page, ytmusic-player-bar, ytmusic-miniplayer");
+      if (!songPressed) upNextUntil = 0;
+    },
+    true
+  );
+}
 
 // Held sideways, YouTube Music makes the whole page fullscreen when a song
 // starts or the phone is turned. With the video hidden there's nothing to show
 // fullscreen, so Up next leaves it. Only once Up next is open: leaving
-// fullscreen from the full player closes the Now Playing page. The page stays
+// fullscreen from the full player closes the Now Playing page. It stays
 // marked fullscreen, with the queue hidden (css/youtube-music.css shows it)
 // and inert, so it couldn't be tapped.
 function leaveFullscreen(page) {
   if (!page || !settings.ytmHideVideo) return;
   if (page.getAttribute("player-page-ui-state") !== "TABS_VIEW") return;
-  if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+  if (document.fullscreenElement === root) {
+    // Fullscreen can arrive after Up next opened and mark the player
+    // FULLSCREEN again; leaving it like that also closes the page, so Up next
+    // is set again first.
+    if (page.getAttribute("player-ui-state") === "FULLSCREEN") showTabs(page);
+    if (page.getAttribute("player-ui-state") === "FULLSCREEN") setTimeout(scheduleUpdate, 500);
+    else document.exitFullscreen().catch(() => {});
+  }
   const queue = page.querySelector("#side-panel");
   if (page.hasAttribute("player-fullscreened") && queue?.inert) queue.inert = false;
 }
 document.addEventListener("fullscreenchange", () => scheduleUpdate());
 
+// Switches to Up next with the page's own function, the one its Up next tab
+// calls. The tab itself ignores clicks until the new song's queue has loaded
+// (about 4 s on a phone), so clicking it is only the fallback, for if YouTube
+// Music renames the function.
+function showTabs(page) {
+  try {
+    const raw = page.wrappedJSObject;
+    const player = [raw?.polymerController, raw?.inst, raw].find((o) => typeof o?.transition === "function");
+    if (player) {
+      player.transition("TABS_VIEW");
+      if (page.getAttribute("player-page-ui-state") === "TABS_VIEW") return;
+    }
+  } catch (err) {
+    console.warn("Custom Display: couldn't open Up next directly.", err);
+  }
+  page.querySelector("tp-yt-paper-tab")?.click();
+}
+
 function openUpNext() {
   const page = document.querySelector("ytmusic-player-page[is-mweb-modernization-enabled][player-page-open]");
   leaveFullscreen(page);
+  // The time limit starts when the player opens, however long the song took
+  // to load.
+  if (page && !playerWasOpen && songPressed) upNextUntil = Date.now() + 10000;
+  playerWasOpen = !!page;
   const waiting = !!page && settings.ytmHideVideo && Date.now() < upNextUntil;
   if (waiting && page.getAttribute("player-page-ui-state") === "TABS_VIEW") upNextUntil = 0;
   // While waiting, the full player is hidden (css/youtube-music.css), so it
@@ -751,10 +790,9 @@ function openUpNext() {
   const pending = waiting && !!upNextUntil;
   root.toggleAttribute("data-cd-upnext", pending);
   if (!pending) return;
-  const tab = page.querySelector("tp-yt-paper-tab");
-  if (tab && Date.now() - upNextClickedAt > 500) {
+  if (Date.now() - upNextClickedAt > 500) {
     upNextClickedAt = Date.now();
-    tab.click();
+    showTabs(page);
   }
   // Check again shortly: the switch to Up next changes only attributes.
   setTimeout(scheduleUpdate, 100);
