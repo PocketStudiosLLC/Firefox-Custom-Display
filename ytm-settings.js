@@ -7,6 +7,9 @@ const YTM_DEFAULTS = {
   // Off until the user turns it on and grants the "websiteContent" data
   // collection permission (it sends Song mixes song IDs to YouTube Music).
   ytmRelatedRows: false,
+  // "Poor reception": always play the Song (audio-only) version, and log how
+  // long songs take to start (ytmPlaybackLog). Off by default.
+  ytmPoorReception: false,
   // Collapsed home rows: lower-cased titles of YouTube's ("song mixes",
   // "listen again") and positions of related rows ("related 1").
   ytmCollapsed: [],

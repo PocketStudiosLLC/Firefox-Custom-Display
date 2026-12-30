@@ -164,6 +164,7 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 
 
 .toggle .hint.consent { margin-top: 6px; font-style: italic; }
+.toggle .hint.log { margin-top: 6px; }
 
 .preview img[hidden],
 .preview .empty[hidden] { display: none; }

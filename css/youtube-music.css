@@ -115,6 +115,28 @@ html[data-cd-hide-video] ytmusic-player-page[is-mweb-modernization-enabled] #mai
   display: none !important;
 }
 
+/* Phones, while youtube-music.js switches a song that was just started to
+   Up next ([data-cd-upnext]): the full player stays hidden so it doesn't show
+   for a moment first. */
+html[data-cd-upnext] ytmusic-player-page[is-mweb-modernization-enabled][player-page-ui-state="FULL_PLAYER_VIEW"] #main-panel {
+  visibility: hidden !important;
+}
+
+/* Phones held sideways: YouTube Music makes the player fullscreen and hides
+   the queue, which left Up next empty. youtube-music.js leaves fullscreen,
+   but the page stays marked [player-fullscreened]: show the queue, above the
+   player pane (which otherwise takes its taps). */
+html[data-cd-hide-video] ytmusic-player-page[is-mweb-modernization-enabled][player-page-ui-state="TABS_VIEW"][player-fullscreened] #side-panel {
+  display: flex !important;
+  z-index: 2 !important;
+}
+
+/* With Up next open its player bar is at the top; the one at the bottom of
+   the screen stayed visible through the see-through page. */
+html[data-cd-hide-video] ytmusic-app-layout[player-page-open]:has(> ytmusic-player-page[is-mweb-modernization-enabled][player-page-ui-state="TABS_VIEW"]) > ytmusic-player-bar {
+  visibility: hidden !important;
+}
+
 html[data-cd-hide-video] ytmusic-player-page:not([is-mweb-modernization-enabled]) #side-panel {
   margin: 0 !important;
   width: 100% !important;
@@ -122,19 +144,50 @@ html[data-cd-hide-video] ytmusic-player-page:not([is-mweb-modernization-enabled]
 }
 
 /* "Initials instead of thumbnails" setting (youtube-music.js sets
-   [data-cd-initials], marks song rows [data-cd-song], and puts an SVG of the
-   title initials over the artist initials in --cd-initials-image: on each
-   song row, and on <html> for the song playing). The real image is pushed
-   out of its own box with object-position and the SVG is painted as the
-   img's background, so thumbnails keep their exact size and layout. Covers
-   the player bar, the Now Playing art, the queue, and song rows in search
-   results, playlists, albums and artist pages. Visual only. */
+   [data-cd-initials], marks everything with artwork [data-cd-song], and puts
+   an SVG of the title initials over the artist initials in
+   --cd-initials-image: on each marked element, and on <html> for the song
+   playing). The real image is pushed out of its own box with object-position
+   and the SVG is painted as the img's background, so images keep their exact
+   size and layout. Covers all artwork: songs, albums, artists, playlists,
+   page covers and banners. Visual only.
+
+   First, all artwork is navy, so nothing the script hasn't marked yet (rows
+   YouTube Music has only just added) shows its real image for a moment. */
+html[data-cd-initials] :is(ytmusic-thumbnail-renderer, ytmusic-fullbleed-thumbnail-renderer, ytmusic-player-queue-item .left-items, ytmusic-tastebuilder-shelf-renderer, .ytmusicTrackInfoThumbnailWrapper) img {
+  object-position: -100000px 0 !important;
+  background-color: #1f1d3a !important;
+}
+
+/* Then the initials. opacity: YouTube Music keeps an img hidden until it
+   has loaded. */
 html[data-cd-initials] ytmusic-player-bar .thumbnail-image-wrapper img,
 html[data-cd-initials] ytmusic-player #song-image img,
-html[data-cd-initials] [data-cd-song] .left-items img,
-html[data-cd-initials] [data-cd-song] .image-wrapper img {
+html[data-cd-initials] [data-cd-song] :is(ytmusic-thumbnail-renderer, .left-items, .ytmusicTrackInfoThumbnailWrapper) img {
   object-position: -100000px 0 !important;
   background: #1f1d3a var(--cd-initials-image, none) center / cover no-repeat !important;
+  opacity: 1 !important;
+}
+
+/* Banners are wide: the whole square is shown in the middle, not cropped. */
+html[data-cd-initials] [data-cd-song] ytmusic-fullbleed-thumbnail-renderer img {
+  background: #1f1d3a var(--cd-initials-image, none) center / contain no-repeat !important;
+}
+
+/* In an artist page's header, on the right: the name is on the left. */
+html[data-cd-initials] ytmusic-immersive-header-renderer[data-cd-song] ytmusic-fullbleed-thumbnail-renderer img {
+  background-position: right center !important;
+}
+
+/* The still shown before a music video starts. */
+html[data-cd-initials] ytmusic-player .ytp-cued-thumbnail-overlay-image {
+  background: #1f1d3a var(--cd-initials-image, none) center / contain no-repeat !important;
+}
+
+/* The small channel picture on a video card's corner would only repeat the
+   card's initials. */
+html[data-cd-initials] ytmusic-two-row-item-renderer #thumbnail-corner-overlay {
+  display: none !important;
 }
 
 /* "Hide YouTube's other rows" setting. youtube-music.js marks, on the home
@@ -300,15 +353,17 @@ html[data-cd-initials] [data-cd-keep="listen again"] ytmusic-two-row-item-render
   font: 700 34px/1.2 "YouTube Sans", Roboto, Arial, sans-serif;
 }
 
-/* Columns of 3 songs, filled top to bottom: 3 columns side by side on wide
-   screens, 2 on medium, 1 on phones, scrolling sideways (snapping to a
-   column) with the header arrows, like Song mixes. */
+/* Columns of 3 songs, filled top to bottom, scrolling sideways (snapping to
+   a column) with the header arrows, like Song mixes. youtube-music.js sets
+   --cd-col-width to Song mixes' own column width (one column at a time on
+   phones); until then, 3 columns side by side on wide screens, 2 on medium,
+   1 on narrow ones. */
 .cd-related-grid {
   --cd-cols: 3;
   display: grid;
   grid-template-rows: repeat(3, 48px);
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - (var(--cd-cols) - 1) * 24px) / var(--cd-cols));
+  grid-auto-columns: var(--cd-col-width, calc((100% - (var(--cd-cols) - 1) * 24px) / var(--cd-cols)));
   gap: 16px 24px;
   overflow-x: auto;
   overflow-y: hidden;

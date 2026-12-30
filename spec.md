@@ -160,7 +160,7 @@ firefox-custom-display/
 {
   "manifest_version": 3,
   "name": "Custom Display",
-  "version": "3.1.0",
+  "version": "3.1.3",
   "description": "Custom wallpapers for YouTube and YouTube Music, with an option to hide music videos on YouTube Music. Also puts your wallpaper behind other websites, forcing light sites into dark mode.",
   "homepage_url": "https://github.com/PocketStudiosLLC/Firefox-Custom-Display",
   "icons": {
@@ -592,13 +592,43 @@ page, the left pane (the music video or album art, `ytmusic-player-page
   desktop rules apply only to `:not([is-mweb-modernization-enabled])`. The
   same layout appears in a desktop window about 400 px wide, which is how
   it can be checked on a PC.
+- **Phones: Up next first.** There the Now Playing page opens on the full
+  player (`player-page-ui-state="FULL_PLAYER_VIEW"`). With the setting on,
+  starting a song opens Up next straight away instead: the script calls the
+  player page element's own `transition("TABS_VIEW")` (through
+  `wrappedJSObject`), falling back to clicking the first `tp-yt-paper-tab`
+  (Up next), which does the same but ignores clicks until the new song's
+  queue has loaded (~4 s on a phone). This switches YouTube Music to
+  its tabs view (`TABS_VIEW`, a mini player at the top with play / next,
+  the queue below). Tapping the mini player still opens the full player.
+  Only when a song was started: the last press before the player opened was
+  outside it (`ytmusic-player-page`, `ytmusic-player-bar`,
+  `ytmusic-miniplayer`), or the page loaded on `/watch` (a related-row
+  link); tapping the player bar to open the full player is left alone.
+  Presses are `pointerdown` events: on touch screens YouTube Music starts
+  the song from the touch and cancels the `click`. The script tries for
+  10 s from when the player opens. While waiting,
+  `data-cd-upnext` on `<html>` hides `#main-panel` (`visibility: hidden`)
+  so the full player doesn't show for a moment first. This is
+  retried every 500 ms until the view switches. This doesn't depend on
+  "Initials instead of thumbnails" (5.11).
+- **Phones held sideways**: YouTube Music makes the whole page fullscreen
+  when a song starts and hides the queue (`[player-fullscreened]`:
+  `#side-panel` `display: none` and `inert`), which left Up next empty
+  up to 3.1.2. With the setting on, once the tabs view is open the
+  script leaves fullscreen (not before: leaving it from the full player
+  closes the Now Playing page; if fullscreen arrives after the tabs view
+  opened, `player-ui-state` is `FULLSCREEN` again, so the tabs view is set
+  again first) and clears `inert`; the CSS shows
+  `#side-panel` and hides the second player bar at the bottom.
 
 ### 5.11 YouTube Music: Initials instead of thumbnails
 
-Replaces song thumbnails with two lines of initials: the first letter of each
-word of the song title, and below it the first letter of each word of the
-artist/channel name (e.g. "Never Gonna Give You Up" by Rick Astley →
-`NGGYU` / `RA`). Lavender `#8B85FF` text on navy `#1F1D3A` (the icon's background).
+Replaces all artwork (songs, albums, artists, playlists, page covers and
+banners) with two lines of initials: the first letter of each word of the
+title, and below it the first letter of each word of the artist/channel name
+(e.g. "Never Gonna Give You Up" by Rick Astley → `NGGYU` / `RA`). Lavender
+`#8B85FF` text on navy `#1F1D3A` (the icon's background).
 
 - Setting: `browser.storage.local` key `ytmInitialsThumb` (boolean, default
   **off**: a missing key counts as off).
@@ -608,28 +638,48 @@ artist/channel name (e.g. "Never Gonna Give You Up" by Rick Astley →
   | --- | --- | --- | --- |
   | Song playing: player bar thumbnail and Now Playing art | `ytmusic-player-bar .thumbnail-image-wrapper img`, `ytmusic-player #song-image img` | `ytmusic-player-bar .content-info-wrapper .title` | first `•` part of its `.byline` |
   | Queue (Up next) | `ytmusic-player-queue-item` | `.song-title` | first `•` part of `.byline` |
-  | Search results, playlists, albums, artist pages, history | `ytmusic-responsive-list-item-renderer` that links to `watch?v=` (songs and videos only, not artists/albums/playlists) | `.title-column .title` | `.secondary-flex-columns a[href*="channel/"]` |
+  | Rows in search results, playlists, albums, artist pages, charts, history (songs, artists, albums, playlists) | `ytmusic-responsive-list-item-renderer` | `.title-column .title` | `.secondary-flex-columns a[href*="channel/"]` |
+  | Phones: the mini player (song playing) | `ytmusic-track-info .ytmusicTrackInfoThumbnailWrapper img` | `.ytmusicTrackInfoTitle` | first `•` part of `.ytmusicTrackInfoByline` |
+  | Cards (albums, videos, playlists, artists, Listen again) | `ytmusic-two-row-item-renderer` | `.title` | `.subtitle a[href*="channel/"]` |
+  | Podcast episodes | `ytmusic-multi-row-list-item-renderer` | `.title` | none |
+  | Search: top result and the banner behind it | `ytmusic-card-shelf-renderer` | `.main-card-container .title` | its `.subtitle` channel link |
+  | Page headers: artist banner, album/playlist cover | `ytmusic-immersive-header-renderer`, `-visual-`, `-responsive-`, `-detail-` | `.title`, else `h1` | `.strapline` / `.subtitle` channel link |
+  | Any other `ytmusic-thumbnail-renderer` / `ytmusic-fullbleed-thumbnail-renderer` (dialogs, new kinds of row) | closest parent with a title and no other artwork | `.title, #title` | none |
 
-  Rows without an artist link (e.g. songs listed under an artist's top
-  result) show only the title line. Album/playlist/artist cards
-  (`ytmusic-two-row-item-renderer`) keep their real images. A music video
-  playing in Video mode is not covered.
+  Anything without an artist link shows only the title line. Banners show
+  the whole initials square instead of cropping it (`contain`), on the right
+  in an artist's header, clear of the name. The still shown before a music
+  video starts gets the playing song's initials; the corner channel picture
+  on video cards is hidden; the "Tell us which artists you like" collage is
+  plain navy. Not covered: a music video playing in Video mode, the YouTube
+  Music logo and the account picture.
 - Initials: the first letter or digit (`[\p{L}\p{N}]`) of each
   whitespace-separated word, upper-cased; words with neither (`&`, `-`) are
-  skipped.
-- `youtube-music.js` sets `data-cd-initials` on `<html>`, marks song rows
+  skipped. Bracketed parts are left out first: `(…)`, `[…]`, `{…}`, and
+  an unclosed one to the end (a title the page cut off), so "Señor Juez
+  (feat. Anthony Santos)" → `SJ` and "Waka Waka (This Time for Africa)
+  [Official Song]" → `WW`. A title that is all brackets keeps them
+  ("(Untitled)" → `U`).
+- `youtube-music.js` sets `data-cd-initials` on `<html>`, marks each of these
   `data-cd-song`, and builds a square SVG (navy background, one `<text>` per
   line, font shrunk so the longest line fits 92% of the width) as a `data:`
   URL in `--cd-initials-image`: inline on each song row, and on `<html>` for
   the song playing. A `MutationObserver` on the whole document (rows are
-  added, removed and reused with new text) re-scans at most every 200 ms; a
-  `WeakMap` of what each row last showed skips unchanged rows. Turning the
+  added, removed and reused with new text) re-scans once per frame
+  (`requestAnimationFrame`, before the frame is drawn); a
+  `WeakMap` of what each row last showed skips unchanged rows. (A 200 ms
+  delay let the real thumbnails show for a moment when going between the
+  home page and a song.) Rows with no text get `--cd-initials-image:
+  none`, so they don't inherit the playing song's image from `<html>`. Turning the
   setting off disconnects the observer and removes the marks and images.
 - `css/youtube-music.css` pushes the real image out of the `img` box
   (`object-position: -100000px 0`) and paints the SVG as the `img`'s
   background (`center / cover`, navy fill). The page's layout and the
   thumbnail sizes are never changed. (A `::after` overlay with size
   container queries was tried first and showed nothing in the live page.)
+  Artwork the script hasn't marked yet is pushed out and navy too
+  (background color only), so a just-added row never shows its real image.
+  `opacity: 1`: YouTube Music keeps an `img` hidden until it has loaded.
 
 ### 5.12 YouTube Music: Hide YouTube's other rows, collapsible rows
 
@@ -671,8 +721,10 @@ you like" box, ...) is hidden, and no more rows are loaded on scroll.
   `role="button"` with `tabindex="0"`; Enter/Space toggles them.
 - **Listen again with initials on** (5.11): laid out like Song mixes:
   `#items` becomes a grid of 4 rows × 48 px flowing in columns
-  (`--cd-col` = (row width − 48) / 3, set by the script from the header
-  width), and each `ytmusic-two-row-item-renderer` a 48 px row: 48 px
+  (`--cd-col`, set by the script: as wide as one Song mixes row, like the
+  related rows (5.13), so 300 px and three side by side on a desktop
+  window, one full-width column on phones; a third of the width squeezed
+  all three onto a phone screen with unreadable titles), and each `ytmusic-two-row-item-renderer` a 48 px row: 48 px
   image box (the card's `padding-top: 100%` square trick is removed), title
   and subtitle on one line each. The initials are painted on the
   `.image-wrapper` (its `img` stays hidden until loaded, so painting the
@@ -714,9 +766,10 @@ popular artists.)
   (signed out). From `playlistPanelRenderer.contents[]
   .playlistPanelVideoRenderer`: video ID, title, byline, artist channel IDs
   (byline runs linking to `UC…`), a ≥120 px thumbnail. 8 at a time (~4 s
-  for 20 songs); cached per video ID in `storage.local` `ytmRadioCache`
-  for 24 hours (expired entries dropped on write; only the cache's
-  read-modify-write is queued).
+  for 20 songs); a failed request is tried once more after 1 s. Cached per
+  video ID in `storage.local` `ytmRadioCache` for 24 hours, read once and
+  written once per batch (expired entries dropped); per-song reads and
+  writes of the whole cache were slow on phones.
 - **Grouping** (k-medoids, k = 3): a seed's profile is the set of artist
   channel IDs in its radio (plus its own artists); two seeds' similarity is
   the Jaccard index of their profiles. Starting centres are farthest-first
@@ -733,13 +786,24 @@ popular artists.)
   its names and channel IDs from its own entry in its radio (radio songs
   carry `artists`, the linked byline names).
 - **Layout**: columns of 3 songs filled top to bottom
-  (`grid-auto-flow: column`), 3 columns visible over 900 px, 2 down to
-  616 px, 1 on phones (title 24 px there). The grid scrolls sideways,
-  snapping to columns, and the header has ‹ › buttons like Song mixes
-  (scroll by one view); they show only when the columns don't all fit, each
-  disabled at its end (`data-cd-scrolls`).
+  (`grid-auto-flow: column`), each as wide as one of Song mixes' own rows
+  (`--cd-col-width`, measured, capped at the grid's width): 300 px, three
+  side by side, on a desktop window; one full-width column on phones (title
+  24 px under 616 px). Screen-width media queries alone squeezed all three
+  columns onto one phone screen in Firefox for Android; they remain only as
+  the fallback before Song mixes has been measured (3 columns over 900 px,
+  2 down to 616 px, else 1). The grid scrolls sideways, snapping to
+  columns, and the header has ‹ › buttons like Song mixes (scroll by as many
+  whole columns as are in view); they show only when the columns don't all
+  fit, each disabled at its end (`data-cd-scrolls`).
 - Worked out once per page load; logged with `console.info` ("related rows
-  from Song mixes: … (n songs)").
+  from Song mixes: … (n songs)"). If no row comes out (every radio failed),
+  tried again a minute later, up to twice.
+- Closing the Now Playing page back to the home page changes only
+  attributes and the URL, so the script also watches `player-page-open`,
+  `player-ui-state` and `player-page-ui-state` and checks the path every
+  500 ms; before, the rows often didn't come back until something else on
+  the page changed.
 - Page: `#cd-related` goes after Song mixes (else after Listen again, else
   first), lined up with that row's header (`#header-group`, still visible
   when collapsed) through `--cd-inset-left/right`. Built with DOM APIs
@@ -751,6 +815,29 @@ popular artists.)
 - Content scripts share one global scope with `content.js`, so
   `youtube-music.js` must not reuse its names (`apply` once replaced the
   wallpaper code).
+
+### 5.14 YouTube Music: Poor reception
+
+For phones on a weak connection. "Hide music videos" (5.10) only hides the
+video, which still downloads; this plays the Song (audio-only) version
+instead. The one setting that changes playback.
+
+- Setting: `browser.storage.local` key `ytmPoorReception` (boolean, default
+  **off**).
+- Whenever `ytmusic-av-toggle` is in Video mode
+  (`is-video-playback-mode-selected="true"`) and has
+  `audio-only-playback-available`, the script clicks its `.song-button`, at
+  most once a second. It is left alone while `toggle-disabled` (ads, signed
+  out). While the setting is on, songs can't be switched back to Video.
+- Runs straight from the `MutationObserver`, not the next frame: no frames
+  are drawn with the screen off, and songs still change then.
+- **Playback log**: `storage.local` `ytmPlaybackLog`, the last 20 songs:
+  `time`, `title`, `startSecs` (from the end of the previous song, or from
+  loading if it was skipped), `stalls`, `stallSecs`, `song` (played as
+  Song). Measured from the `<video>`'s `loadstart`, `playing`, `waiting`
+  and `ended` events; ads are not counted. Logged only while the setting is
+  on, never sent anywhere, and kept when it is turned off. The settings
+  page shows a summary under the option, updated live.
 
 ## 6. Behavior Requirements
 
@@ -772,10 +859,11 @@ popular artists.)
 | R13  | The custom image survives browser restarts.                                                     |
 | R14  | Disabling the extension fully restores each site's original look. Removing it also deletes the stored image. |
 | R15  | Text contrast stays readable (target WCAG AA, 4.5:1, for main body text over tinted surfaces).   |
-| R16  | With "Hide music videos" on, YouTube Music's Now Playing page shows no video or album art and the queue fills the width; playback continues. Toggling it updates open tabs without a reload. |
-| R17  | With "Initials instead of thumbnails" on, the song playing and song rows (queue, search, playlists, albums) show title and artist initials instead of thumbnails, updating when songs change; artist, album and playlist images are untouched. |
+| R16  | With "Hide music videos" on, YouTube Music's Now Playing page shows no video or album art and the queue fills the width; playback continues. On phones, upright or sideways, starting a song opens Up next. Toggling it updates open tabs without a reload. |
+| R17  | With "Initials instead of thumbnails" on, the song playing and song rows (queue, search, playlists, albums) show title and artist initials instead of thumbnails, updating when songs change; so do album, artist and playlist images, page covers and banners. |
 | R18  | With "Hide YouTube's other rows" on, the home page shows only Listen again, Song mixes and the related rows, and loads no more rows on scroll. Clicking any of their titles collapses/expands it, and that survives a reload. |
 | R19  | With "Related rows" on, the home page shows three 3×3 rows below Song mixes, each of songs related to a different kind of music in Song mixes; songs play when clicked. |
+| R20  | With "Poor reception" on and signed in, songs that have a Song version play as Song, not Video; the settings page shows start times and stalls for the last 20 songs. The log never leaves the device. |
 
 ## 7. Testing
 
@@ -806,7 +894,8 @@ profile to test R13.
 7b. Turn on "Initials instead of thumbnails" (off by default): the player bar,
     the Now Playing art (with "Hide music videos" off), every queue row and
     the song/video rows of a search show title initials over artist
-    initials; the artist result and album rows keep their pictures. Skip
+    initials, and artist, album and playlist rows and cards, album and
+    playlist covers and artist banners show theirs. Skip
     songs and scroll the queue: initials update. Turn it off: the real
     thumbnails return without a reload.
 7c. Fresh profile, defaults: the home page shows Song mixes (it arrives in
@@ -821,6 +910,19 @@ profile to test R13.
     plays with its radio queue. Click "Song mixes" and a related row's
     title: they collapse; reload: still collapsed. Open and close Up next
     from the player bar: the home page doesn't flash YouTube's layout.
+7d. Firefox for Android (or a desktop window about 400 px wide), with
+    initials and related rows on: each "More like" row shows one column of
+    3 songs at a time, as wide as a Song mixes row, and › moves one column.
+    Start a song from Song mixes and from a related row: Up next opens
+    straight away (the full player doesn't show first); tapping the mini
+    player opens the full player and stays there. Close Now Playing: the
+    related rows are back below Song mixes at once. Going between home and
+    a song, no real thumbnail shows before its initials (including the mini
+    player). A "(feat. …)" or "[…]" in a title isn't in its initials.
+7e. Signed in, turn on "Poor reception" (off by default) and play a music
+    video: it switches to Song. Play a few more songs: the settings page
+    shows their start times and stalls. Turn it off: songs can be switched
+    to Video again.
 
 **Generic mode and forced dark**
 
@@ -873,8 +975,8 @@ Optional: `npx web-ext lint --ignore-files spec.md privacy.md`.
 - Source lives at <https://github.com/PocketStudiosLLC/Firefox-Custom-Display>.
 - Published on AMO as a new listing under the new developer account. The
   `gecko.id` must not be changed after the first submission.
-- Build with `npx web-ext build --ignore-files spec.md privacy.md thumbnail.png` →
-  `web-ext-artifacts/custom_display-3.1.0.zip`.
+- Build with `npx web-ext build` (`web-ext-config.mjs` leaves out amo-listing/, spec.md, privacy.md and thumbnail.png) →
+  `web-ext-artifacts/custom_display-3.1.3.zip`.
 - For permanent install outside AMO, the add-on must be signed (via AMO
   unlisted submission) or used in Firefox Developer Edition/Nightly with
   `xpinstall.signatures.required = false`.
