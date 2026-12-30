@@ -150,6 +150,7 @@ const ytmBoxes = [
   ["ytm-initials", "ytmInitialsThumb"],
   ["ytm-hide-mixes", "ytmHideMixes"],
   ["ytm-related-rows", "ytmRelatedRows"],
+  ["ytm-poor-reception", "ytmPoorReception"],
 ];
 
 for (const [id, key] of ytmBoxes) {
@@ -193,3 +194,25 @@ async function showYtmSettings() {
 }
 showYtmSettings();
 browser.permissions.onRemoved.addListener(showYtmSettings);
+
+// "Poor reception" playback log (youtube-music.js): the last songs' start
+// times and stalls, so the effect on a weak connection can be seen.
+async function showPlaybackLog() {
+  const out = document.getElementById("ytm-playback-log");
+  const { ytmPlaybackLog: log = [] } = await browser.storage.local.get("ytmPlaybackLog");
+  out.hidden = !log.length;
+  if (!log.length) return;
+  const avg = (list) => (list.reduce((sum, v) => sum + v, 0) / list.length).toFixed(1);
+  const starts = log.map((e) => e.startSecs);
+  const stalls = log.reduce((sum, e) => sum + e.stalls, 0);
+  const stallSecs = log.reduce((sum, e) => sum + e.stallSecs, 0);
+  const songs = log.filter((e) => e.song).length;
+  out.textContent =
+    `Last ${log.length} songs: started after ${avg(starts)} s on average ` +
+    `(slowest ${Math.max(...starts).toFixed(1)} s); ${stalls} stall${stalls === 1 ? "" : "s"} ` +
+    `(${stallSecs.toFixed(1)} s in all); ${songs} of ${log.length} played as Song.`;
+}
+showPlaybackLog();
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "ytmPlaybackLog" in changes) showPlaybackLog();
+});

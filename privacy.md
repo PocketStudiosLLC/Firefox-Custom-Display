@@ -1,10 +1,10 @@
 # Privacy Policy for Custom Display
 
-Effective date: December 17, 2026
+Effective date: December 30, 2026
 
-Custom Display ("the extension") does not collect, store, sell or share
-any personal data or usage data. Nothing you do with the extension ever
-leaves your device. The one exception is the optional "Related rows"
+Custom Display ("the extension") does not collect, sell or share any
+personal data or usage data. What it stores stays in your browser, and
+nothing you do with the extension ever leaves your device. The one exception is the optional "Related rows"
 feature on YouTube Music, which is off unless you turn it on and allow it
 (see "Network requests" below).
 
@@ -19,12 +19,19 @@ feature on YouTube Music, which is off unless you turn it on and allow it
 
 - **Your settings.** Which YouTube Music options are on ("Hide music
   videos", "Initials instead of thumbnails", "Hide YouTube's other rows",
-  "Related rows") and which home page rows you collapsed, stored the same
+  "Related rows", "Poor reception") and which home page rows you collapsed, stored the same
   way.
 - **Song radios.** For "Related rows", the public list of songs YouTube
   Music queues after each song in your Song mixes (titles, artists,
   thumbnail links), kept for up to 24 hours so it isn't fetched on every
   visit.
+- **Playback log.** Only while "Poor reception" is on (it is off by
+  default): for the last 20 songs played on YouTube Music, the title, when
+  it was logged, how long the song took to start, how often and how long it
+  stalled, and whether it played as Song (audio only). The settings page
+  uses it to show how well songs are playing. It is never sent anywhere.
+  Turning "Poor reception" off stops the logging; songs already logged stay
+  until you remove the extension.
 
 Nothing else is stored.
 
@@ -34,7 +41,9 @@ To place your background behind websites and darken light pages, the
 extension reads the colors and layout of the pages you visit and changes
 how they look. If "Initials instead of thumbnails" is on, it also reads
 the titles and artists of the songs shown on YouTube Music to draw their
-initials; these are used on the spot and never stored. This happens
+initials; these are used on the spot and never stored. If "Poor
+reception" is on, it switches songs to their audio-only version and keeps
+the playback log described above. This happens
 entirely inside your browser. Apart from this, the extension does not
 read, record or send page content, browsing history, form input, cookies
 or any other information.
@@ -77,7 +86,7 @@ made (turning it off also gives the permission back).
 
 To delete everything the extension has stored, remove the extension
 from Firefox (about:addons). This deletes the saved background image,
-settings and cached song radios.
+settings, cached song radios and playback log.
 Because no data is collected, there is nothing held anywhere else to
 request, correct or delete.
 

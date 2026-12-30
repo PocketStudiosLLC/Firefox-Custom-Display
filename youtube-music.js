@@ -5,11 +5,12 @@
 //   css/youtube-music.css hides the video / album-art pane on the Now Playing
 //   page and widens the queue.
 // - "Initials instead of thumbnails" (ytmInitialsThumb): sets
-//   [data-cd-initials] on <html>, marks song rows [data-cd-song], and puts an
-//   SVG of each song's initials in --cd-initials-image on the row (on <html>
-//   for the song playing). Line 1: first letter of each word of the song
+//   [data-cd-initials] on <html>, marks everything with artwork (songs,
+//   albums, artists, playlists, page covers and banners) [data-cd-song], and
+//   puts an SVG of its initials in --cd-initials-image on it (on <html>
+//   for the song playing). Line 1: first letter of each word of the
 //   title; line 2: of the artist/channel. css/youtube-music.css shows
-//   it in place of the thumbnail.
+//   it in place of the image.
 // - "Hide YouTube's other rows" (ytmHideMixes): the home page keeps only
 //   Listen again, Song mixes and the related rows. Kept rows are marked
 //   [data-cd-keep], everything else [data-cd-hide], and the section list
@@ -23,6 +24,10 @@
 //   have most in common.
 // - Clicking the title of Listen again, Song mixes or a related row
 //   collapses it (ytmCollapsed).
+// - "Poor reception" (ytmPoorReception): switches every song to its Song
+//   (audio-only) version, so no video is downloaded, and logs how long each
+//   song took to start and how long it stalled (ytmPlaybackLog, shown on the
+//   settings page). The one setting that changes playback; opt-in.
 //
 // Content scripts on a page share one global scope: don't reuse content.js's
 // names (DEFAULT_URL, defaultDataUrl, loadDefault, apply).
@@ -38,10 +43,15 @@ const isPlayerPage = () => location.pathname === "/watch";
 
 /* ---------- Initials ---------- */
 
-// "Taylor Swift" -> "TS". Takes the first letter or digit of each word, so
-// "(Remix)" gives "R" and lone symbols like "&" or "-" are skipped.
+// "Taylor Swift" -> "TS". Takes the first letter or digit of each word; lone
+// symbols like "&" or "-" are skipped. Bracketed parts ("(feat. X)",
+// "[Live]", or an unclosed "(feat. X" cut off by the page) are left out,
+// unless that leaves nothing.
+const BRACKETS = /[(\[{][^)\]}]*(?:[)\]}]|$)/g;
+
 function initials(str) {
-  return str
+  const bare = str.replace(BRACKETS, " ").trim();
+  return (bare || str)
     .split(/\s+/)
     .map((word) => (word.match(/[\p{L}\p{N}]/u) || [""])[0])
     .join("")
@@ -73,10 +83,10 @@ function initialsImage(lines) {
 // Line 1: the song title's initials; line 2: the artist's.
 const songLines = (artist, title) => [initials(title), initials(artist)].filter(Boolean);
 
-// Songs whose thumbnails get initials. For each kind of row: how to find the
-// title and the artist/channel, and (for lists that also hold artists,
-// albums and playlists) how to tell it's a song or video: it links to
-// watch?v=.
+// Everything whose artwork gets initials: how to find the title and the
+// artist/channel. Without an artist link (artists, playlists) only the
+// title's initials show.
+const CHANNEL_LINK = 'a[href*="channel/"]';
 const ROWS = [
   {
     // Queue on the Now Playing page (Up next).
@@ -85,20 +95,60 @@ const ROWS = [
     artist: (row) => firstPart(text(row, ".byline")),
   },
   {
-    // Search results, playlists, albums, artist pages, history, home shelves.
+    // Rows in search results, playlists, albums, artist pages, charts,
+    // history, home shelves: songs, and also artists, albums and playlists.
     selector: "ytmusic-responsive-list-item-renderer",
-    isSong: (row) => row.querySelector('a[href^="watch?"], a[href*="/watch?"]'),
     title: (row) => text(row, ".title-column .title") || text(row, ".title"),
-    artist: (row) => text(row, '.secondary-flex-columns a[href*="channel/"]'),
+    artist: (row) => text(row, `.secondary-flex-columns ${CHANNEL_LINK}`),
   },
   {
-    // Listen again cards (songs, albums, artists, playlists). For an artist
-    // the subtitle has no artist link, so only the name's initials show.
-    selector: '[data-cd-keep="listen again"] ytmusic-two-row-item-renderer',
+    // Phones: the mini player (the song playing). Its byline is "Artist •
+    // Album" like the player bar's.
+    selector: "ytmusic-track-info",
+    title: (row) => text(row, ".ytmusicTrackInfoTitle"),
+    artist: (row) => firstPart(text(row, ".ytmusicTrackInfoByline")),
+  },
+  {
+    // Cards: albums, singles, videos, playlists, artists, Listen again.
+    selector: "ytmusic-two-row-item-renderer",
     title: (row) => text(row, ".title"),
-    artist: (row) => text(row, '.subtitle a[href*="channel/"]'),
+    artist: (row) => text(row, `.subtitle ${CHANNEL_LINK}`),
+  },
+  {
+    // Podcast episodes.
+    selector: "ytmusic-multi-row-list-item-renderer",
+    title: (row) => text(row, ".title"),
+    artist: () => "",
+  },
+  {
+    // Search: the top result, and the banner behind it. (The rows inside it
+    // are marked on their own.)
+    selector: "ytmusic-card-shelf-renderer",
+    title: (row) => text(row, ".main-card-container .title"),
+    artist: (row) => text(row, `.main-card-container .subtitle ${CHANNEL_LINK}`),
+  },
+  {
+    // Page headers: an artist's banner, an album's or playlist's cover.
+    selector:
+      "ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer, " +
+      "ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer",
+    title: (row) => text(row, ".title") || text(row, "h1"),
+    artist: (row) => text(row, `.strapline ${CHANNEL_LINK}`) || text(row, `.subtitle ${CHANNEL_LINK}`),
   },
 ];
+
+// Artwork in anything not listed above (dialogs, new kinds of row): the
+// closest element around it with a title, as long as it holds no other
+// artwork (then the title would be a whole list's).
+const ART = "ytmusic-thumbnail-renderer, ytmusic-fullbleed-thumbnail-renderer";
+
+function titledParent(art) {
+  for (let node = art.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (node.querySelectorAll(ART).length > 1) return null;
+    if (text(node, ".title, #title")) return node;
+  }
+  return null;
+}
 
 // Last initials drawn for each element, so unchanged rows aren't redrawn.
 let drawn = new WeakMap();
@@ -110,7 +160,9 @@ function setImage(el, lines) {
   if (lines.length) {
     el.style.setProperty("--cd-initials-image", initialsImage(lines));
   } else {
-    el.style.removeProperty("--cd-initials-image");
+    // "none", not removed: a row would otherwise inherit the playing song's
+    // image from <html>.
+    el.style.setProperty("--cd-initials-image", "none");
   }
 }
 
@@ -123,10 +175,17 @@ function updateInitials() {
 
   for (const kind of ROWS) {
     for (const row of document.querySelectorAll(kind.selector)) {
-      const song = !kind.isSong || kind.isSong(row);
-      row.toggleAttribute("data-cd-song", !!song);
-      if (song) setImage(row, songLines(kind.artist(row), kind.title(row)));
+      row.setAttribute("data-cd-song", "");
+      setImage(row, songLines(kind.artist(row), kind.title(row)));
     }
+  }
+  const known = ROWS.map((kind) => kind.selector).join(", ");
+  for (const art of document.querySelectorAll(ART)) {
+    if (art.closest(known)) continue;
+    const row = titledParent(art);
+    if (!row) continue;
+    row.setAttribute("data-cd-song", "");
+    setImage(row, songLines("", text(row, ".title, #title")));
   }
 }
 
@@ -286,26 +345,43 @@ async function fetchRadio(videoId) {
   return songs;
 }
 
-// Radios cached in storage.local for 24 hours: { videoId: {time, value} }.
-// Fetches run in parallel; only the cache's read-modify-write is queued (and
-// drops expired entries).
-let writeQueue = Promise.resolve();
-
-async function cachedRadio(videoId) {
-  const { [CACHE_KEY]: cache = {} } = await browser.storage.local.get(CACHE_KEY);
-  const hit = cache[videoId];
-  if (hit && Date.now() - hit.time < CACHE_MS) return hit.value;
-  const value = await fetchRadio(videoId);
-  const write = async () => {
-    const { [CACHE_KEY]: latest = {} } = await browser.storage.local.get(CACHE_KEY);
-    for (const [id, entry] of Object.entries(latest)) {
-      if (Date.now() - entry.time >= CACHE_MS) delete latest[id];
+// Loads every seed's radio into seed.radio ([] if it failed), 8 at a time
+// to go easy on YouTube Music. A failed request is tried once more after a
+// second. Radios are cached in storage.local for 24 hours ({ videoId:
+// {time, value} }); the cache is read once and written once per batch
+// (dropping expired entries), which matters on phones, where reading and
+// writing it per song was slow.
+async function loadRadios(seeds) {
+  const { [CACHE_KEY]: cache = {} } = await browser.storage.local.get(CACHE_KEY).catch(() => ({}));
+  const now = Date.now();
+  for (const [id, entry] of Object.entries(cache)) {
+    if (now - entry.time >= CACHE_MS) delete cache[id];
+  }
+  const queue = seeds.filter((seed) => {
+    seed.radio = cache[seed.videoId]?.value || null;
+    return !seed.radio;
+  });
+  const missing = queue.length;
+  const worker = async () => {
+    while (queue.length) {
+      const seed = queue.shift();
+      for (let attempt = 1; !seed.radio; attempt++) {
+        try {
+          seed.radio = await fetchRadio(seed.videoId);
+          cache[seed.videoId] = { time: Date.now(), value: seed.radio };
+        } catch (err) {
+          if (attempt === 2) {
+            console.warn("Custom Display: couldn't load a song's radio.", err);
+            seed.radio = [];
+          } else {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        }
+      }
     }
-    latest[videoId] = { time: Date.now(), value };
-    await browser.storage.local.set({ [CACHE_KEY]: latest });
   };
-  writeQueue = writeQueue.then(write, write);
-  return value;
+  await Promise.all(Array.from({ length: 8 }, worker));
+  if (missing) await browser.storage.local.set({ [CACHE_KEY]: cache }).catch(() => {});
 }
 
 // Earlier versions' genre caches, no longer used.
@@ -432,6 +508,7 @@ function groupRow(group, used) {
 // song's radio has loaded (or failed). null while loading.
 let relatedRows = null;
 let relatedStarted = false;
+let relatedRetries = 0;
 let seedCount = 0;
 let seedCountSince = 0;
 
@@ -450,28 +527,17 @@ function chooseRows(songMixes) {
   }
   relatedStarted = true;
   (async () => {
-    // 8 at a time, to go easy on YouTube Music.
-    const queue = [...seeds];
-    const worker = async () => {
-      while (queue.length) {
-        const seed = queue.shift();
-        try {
-          seed.radio = await cachedRadio(seed.videoId);
-        } catch (err) {
-          console.warn("Custom Display: couldn't load a song's radio.", err);
-          seed.radio = [];
-        }
-        // On phones Song mixes doesn't link its artists: take them from the
-        // song's own entry in its radio (normally the first).
-        const self = seed.radio.find((s) => s.videoId === seed.videoId);
-        if (!seed.artists.length && self) {
-          seed.artists = self.artists?.length ? self.artists : [self.artist].filter(Boolean);
-          seed.artistIds = self.artistIds;
-        }
-        seed.radioArtists = new Set([...seed.artistIds, ...seed.radio.flatMap((s) => s.artistIds)]);
+    await loadRadios(seeds);
+    for (const seed of seeds) {
+      // On phones Song mixes doesn't link its artists: take them from the
+      // song's own entry in its radio (normally the first).
+      const self = seed.radio.find((s) => s.videoId === seed.videoId);
+      if (!seed.artists.length && self) {
+        seed.artists = self.artists?.length ? self.artists : [self.artist].filter(Boolean);
+        seed.artistIds = self.artistIds;
       }
-    };
-    await Promise.all(Array.from({ length: 8 }, worker));
+      seed.radioArtists = new Set([...seed.artistIds, ...seed.radio.flatMap((s) => s.artistIds)]);
+    }
     const loaded = seeds.filter((s) => s.radio.length);
     const used = new Set(seeds.map((s) => s.videoId));
     const groups = loaded.length ? groupSeeds(loaded) : [];
@@ -479,8 +545,18 @@ function chooseRows(songMixes) {
     relatedRows = relatedRows.filter((row) => row.songs.length);
     console.info(
       "Custom Display: related rows from Song mixes:",
-      groups.map((g, i) => `${relatedRows[i].title} (${g.length} songs)`).join(" | ") || "none"
+      groups.map((g, i) => `${relatedRows[i]?.title} (${g.length} songs)`).join(" | ") || "none"
     );
+    // Nothing came back (offline, or YouTube Music refused): try again in a
+    // minute, up to twice.
+    if (!relatedRows.length && relatedRetries < 2) {
+      relatedRetries++;
+      setTimeout(() => {
+        relatedRows = null;
+        relatedStarted = false;
+        scheduleUpdate();
+      }, 60000);
+    }
     scheduleUpdate();
   })();
   return null;
@@ -538,8 +614,11 @@ function buildRelated(rows) {
       const button = el("button", dir < 0 ? "cd-related-prev" : "cd-related-next");
       button.type = "button";
       button.setAttribute("aria-label", dir < 0 ? "Previous" : "Next");
+      // By as many whole columns as are in view (at least one).
       button.addEventListener("click", () => {
-        grid.scrollBy({ left: dir * (grid.clientWidth + 24), behavior: "smooth" });
+        const step = (grid.firstElementChild?.offsetWidth || grid.clientWidth) + 24;
+        const columns = Math.max(1, Math.floor((grid.clientWidth + 24) / step));
+        grid.scrollBy({ left: dir * columns * step, behavior: "smooth" });
       });
       nav.append(button);
     }
@@ -576,6 +655,7 @@ function updateRelated(shelves, kept) {
     if (anchor) anchor.after(section);
     else shelves.prepend(section);
   }
+  setColumnWidth(section, kept.songMixes);
   for (const shelf of section.children) {
     shelf.toggleAttribute("data-cd-collapsed", settings.ytmCollapsed.includes(shelf.dataset.key));
     updateArrows(shelf);
@@ -590,15 +670,199 @@ function updateRelated(shelves, kept) {
   }
 }
 
+// Columns as wide as Song mixes' own (one song row), so the related rows and
+// Listen again (with initials) page the same way: one column at a time on
+// phones, three on wide screens. Measured rather than worked out from the
+// width (a third of it), which on phones squeezed every column onto one
+// screen with unreadable titles. Song mixes' rows have no width while it's
+// collapsed: then the last width is kept, or until there is one, the
+// columns follow the available width (3 over 852 px, 2 over 568 px, else 1).
+let songColumnWidth = 0;
+
+function columnWidth(songMixes, available) {
+  const row = songMixes?.querySelector("#items > ytmusic-responsive-list-item-renderer");
+  songColumnWidth = row?.getBoundingClientRect().width || songColumnWidth;
+  let width = songColumnWidth;
+  if (!width) {
+    const columns = available >= 852 ? 3 : available >= 568 ? 2 : 1;
+    width = (available - (columns - 1) * 24) / columns;
+  }
+  return Math.min(width, available);
+}
+
+function setColumnWidth(section, songMixes) {
+  const gridWidth = [...section.querySelectorAll(".cd-related-grid")]
+    .map((g) => g.clientWidth)
+    .find(Boolean);
+  if (gridWidth) section.style.setProperty("--cd-col-width", `${columnWidth(songMixes, gridWidth)}px`);
+}
+
 // The content box of a home shelf: its header group (title to arrows).
 function rowBox(shelf) {
   const box = shelf?.querySelector("#header-group")?.getBoundingClientRect();
   return box?.width ? box : null;
 }
 
+/* ---------- Phones: open Up next ---------- */
+
+// On phones (the mobile layout, [is-mweb-modernization-enabled]) the Now
+// Playing page opens on the full player: the video (hidden by "Hide music
+// videos", 5.10) above the controls, with Up next / Lyrics / Related as tabs
+// at the bottom. With videos hidden, starting a song opens Up next straight
+// away instead (YouTube Music's tabs view, with a mini player at the top);
+// the full player is a tap on that mini player away. Only when a song was
+// started (a click outside the player, or the page loaded on a song), not
+// when the player bar is tapped to open the full player.
+let upNextUntil = isPlayerPage() ? Date.now() + 10000 : 0;
+let upNextClickedAt = 0;
+
+window.addEventListener(
+  "click",
+  (event) => {
+    if (!event.target.closest?.("ytmusic-player-page, ytmusic-player-bar, ytmusic-miniplayer")) {
+      upNextUntil = Date.now() + 4000;
+    }
+  },
+  true
+);
+
+// Held sideways, YouTube Music makes the whole page fullscreen when a song
+// starts or the phone is turned. With the video hidden there's nothing to show
+// fullscreen, so Up next leaves it. Only once Up next is open: leaving
+// fullscreen from the full player closes the Now Playing page. The page stays
+// marked fullscreen, with the queue hidden (css/youtube-music.css shows it)
+// and inert, so it couldn't be tapped.
+function leaveFullscreen(page) {
+  if (!page || !settings.ytmHideVideo) return;
+  if (page.getAttribute("player-page-ui-state") !== "TABS_VIEW") return;
+  if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+  const queue = page.querySelector("#side-panel");
+  if (page.hasAttribute("player-fullscreened") && queue?.inert) queue.inert = false;
+}
+document.addEventListener("fullscreenchange", () => scheduleUpdate());
+
+function openUpNext() {
+  const page = document.querySelector("ytmusic-player-page[is-mweb-modernization-enabled][player-page-open]");
+  leaveFullscreen(page);
+  const waiting = !!page && settings.ytmHideVideo && Date.now() < upNextUntil;
+  if (waiting && page.getAttribute("player-page-ui-state") === "TABS_VIEW") upNextUntil = 0;
+  // While waiting, the full player is hidden (css/youtube-music.css), so it
+  // doesn't show for a moment before Up next.
+  const pending = waiting && !!upNextUntil;
+  root.toggleAttribute("data-cd-upnext", pending);
+  if (!pending) return;
+  const tab = page.querySelector("tp-yt-paper-tab");
+  if (tab && Date.now() - upNextClickedAt > 500) {
+    upNextClickedAt = Date.now();
+    tab.click();
+  }
+  // Check again shortly: the switch to Up next changes only attributes.
+  setTimeout(scheduleUpdate, 100);
+}
+
+/* ---------- Poor reception ---------- */
+
+// YouTube Music plays a music video's video (Video mode) by default on
+// phones; "Hide music videos" only hides it, so it still downloads. With
+// "Poor reception" on, the Song/Video switch (ytmusic-av-toggle, in the
+// player page even while it's closed) is pressed to Song whenever a song
+// starts in Video mode and Song is available. The switch is disabled during
+// ads and when signed out ([toggle-disabled]); it's left alone then. Runs
+// straight from the MutationObserver, not the next frame: frames aren't
+// drawn with the screen off, and songs still change then.
+let songPressedAt = 0;
+
+function preferSong() {
+  if (!settings.ytmPoorReception) return;
+  const toggle = document.querySelector(
+    'ytmusic-av-toggle[is-video-playback-mode-selected="true"][audio-only-playback-available]:not([toggle-disabled])'
+  );
+  const button = toggle?.querySelector(".song-button");
+  if (!button || Date.now() - songPressedAt < 1000) return;
+  songPressedAt = Date.now();
+  button.click();
+}
+
+// Playback log: for each song, how long from the end of the one before (or
+// from the new song loading, when it was skipped) to sound, and how many
+// times and how long it stalled. Media events don't bubble, but they do go
+// through the capture phase, so document-level capture listeners see the
+// player's <video>. Kept in storage.local ytmPlaybackLog (last 20 songs).
+const LOG_KEY = "ytmPlaybackLog";
+let lastEnded = 0;
+let current = null; // the song being measured
+let stallSince = 0;
+
+function finishSong() {
+  if (current?.startSecs == null) {
+    current = null;
+    return;
+  }
+  const entry = {
+    time: Date.now(),
+    title: current.title,
+    startSecs: current.startSecs,
+    stalls: current.stalls,
+    stallSecs: Math.round(current.stallSecs * 10) / 10,
+    song: current.song,
+  };
+  current = null;
+  browser.storage.local
+    .get(LOG_KEY)
+    .then(({ [LOG_KEY]: log = [] }) => browser.storage.local.set({ [LOG_KEY]: [...log, entry].slice(-20) }))
+    .catch(() => {});
+}
+
+const onMedia = (event) => {
+  if (!settings.ytmPoorReception || event.target.tagName !== "VIDEO") return;
+  const video = event.target;
+  const now = performance.now();
+  // Ads play in the same <video> (the player is marked .ad-showing): the
+  // clock starts again after them, so only the song's own start is counted.
+  if (document.querySelector(".ad-showing")) {
+    if (current) {
+      current.from = now;
+      current.startSecs = null;
+    }
+    return;
+  }
+  if (event.type === "ended") {
+    lastEnded = now;
+  } else if (event.type === "loadstart") {
+    // Pressing Song reloads the same song as audio: keep measuring it from
+    // where it started.
+    if (current && Date.now() - songPressedAt < 5000) {
+      current.startSecs = null;
+      return;
+    }
+    finishSong();
+    stallSince = 0;
+    // Counted from the end of the last song if it just ended, else from now.
+    current = { from: now - lastEnded < 30000 ? lastEnded : now, stalls: 0, stallSecs: 0, startSecs: null };
+  } else if (event.type === "playing" && current) {
+    if (current.startSecs === null) {
+      current.startSecs = Math.round((now - current.from) / 100) / 10;
+      current.title = text(document, "ytmusic-player-bar .content-info-wrapper .title") ||
+        text(document, "ytmusic-track-info .ytmusicTrackInfoTitle");
+      console.info(`Custom Display: "${current.title}" started after ${current.startSecs} s.`);
+    } else if (stallSince) {
+      current.stallSecs += (now - stallSince) / 1000;
+      stallSince = 0;
+    }
+    current.song = !document.querySelector("ytmusic-player-page[video-mode]");
+  } else if (event.type === "waiting" && current?.startSecs !== null && current && !video.seeking) {
+    current.stalls++;
+    stallSince = now;
+  }
+};
+for (const type of ["loadstart", "playing", "waiting", "ended"]) {
+  document.addEventListener(type, onMedia, true);
+}
+
 /* ---------- Applying settings ---------- */
 
 function update() {
+  openUpNext();
   if (settings.ytmInitialsThumb) updateInitials();
   // Leave the page under the Now Playing page as it is: un-marking the home
   // page here made it flash back to YouTube's layout (full-size Listen
@@ -612,22 +876,28 @@ function update() {
   }
   const kept = findKept(shelves);
   markHome(shelves, kept);
-  // Listen again in the Song mixes layout: three columns per row width.
-  const box = rowBox(kept.listenAgain);
-  if (box) kept.listenAgain.style.setProperty("--cd-col", `${(box.width - 48) / 3}px`);
+  // Listen again in the Song mixes layout: columns as wide as Song mixes'.
+  const items = kept.listenAgain?.querySelector("ytmusic-carousel #items");
+  const available = items?.parentElement?.clientWidth || rowBox(kept.listenAgain)?.width;
+  if (available) {
+    kept.listenAgain.style.setProperty("--cd-col", `${columnWidth(kept.songMixes, available)}px`);
+  }
   if (settings.ytmRelatedRows) updateRelated(shelves, kept);
   else removeRelated();
 }
 
+// Runs before the next frame is drawn, so new rows never show their real
+// thumbnails (or YouTube's layout of the home page) for a moment first, as
+// they did with a 200 ms delay when going between the home page and a song.
 let pending = false;
 
 function scheduleUpdate() {
   if (pending) return;
   pending = true;
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     pending = false;
     update();
-  }, 200);
+  });
 }
 
 function applySettings(changed) {
@@ -635,17 +905,42 @@ function applySettings(changed) {
   root.toggleAttribute("data-cd-initials", !!settings.ytmInitialsThumb);
   root.toggleAttribute("data-cd-hide-mixes", !!settings.ytmHideMixes);
   if ("ytmInitialsThumb" in changed && !settings.ytmInitialsThumb) clearInitials();
+  preferSong();
   scheduleUpdate();
 }
 
 // Rows are added, removed and reused (new text in an old row) as the user
 // navigates and the queue changes, so watch the whole document.
-new MutationObserver(scheduleUpdate).observe(root, {
+// Closing the Now Playing page only changes its attributes and the URL (the
+// home page is already underneath), so watch those too; without them the
+// related rows didn't come back until something else on the page changed.
+new MutationObserver(() => {
+  preferSong();
+  scheduleUpdate();
+}).observe(root, {
   subtree: true,
   childList: true,
   characterData: true,
+  attributes: true,
+  attributeFilter: [
+    "player-page-open",
+    "player-ui-state",
+    "player-page-ui-state",
+    "player-fullscreened",
+    // The Song/Video switch ("Poor reception").
+    "is-video-playback-mode-selected",
+    "toggle-disabled",
+  ],
 });
 window.addEventListener("resize", scheduleUpdate);
+window.addEventListener("popstate", scheduleUpdate);
+let lastPath = location.pathname;
+setInterval(() => {
+  if (location.pathname !== lastPath) {
+    lastPath = location.pathname;
+    scheduleUpdate();
+  }
+}, 500);
 
 browser.storage.local.get(YTM_DEFAULTS).then(
   (stored) => {
